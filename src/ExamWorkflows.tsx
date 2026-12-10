@@ -4,7 +4,7 @@ import { FileUp, Sparkles, Save, Send, Clock3, ShieldCheck, RefreshCw, Clipboard
 
 type AppUser = { id: string; name: string; role: string; schoolName: string };
 type GeneratedQuestion = { questionText: string; options: string[]; correctIndex: number; explanation: string; points?: number };
-type QuizRow = { id: string; title: string; status: string; question_count: number; duration_minutes: number; created_at: string; subject_id?: string | null; class_id?: string | null; difficulty?: string };
+type QuizRow = { id: string; title: string; status: string; question_count: number; duration_minutes: number; created_at: string; subject_id?: string | null; class_id?: string | null; difficulty?: string; ai_generated?: boolean };
 type ReviewRow = { id: string; student_id: string; quiz_id: string; score: number | null; auto_score: number | null; reviewed_score: number | null; status: string; review_status: string; submitted_at: string | null; quiz_title?: string; student_name?: string };
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800';
@@ -25,6 +25,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   const [file, setFile] = useState<File | null>(null);
   const [draft, setDraft] = useState<{ title: string; questions: GeneratedQuestion[] } | null>(null);
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
+  const [draftGeneratedByAI, setDraftGeneratedByAI] = useState(false);
   const [quizzes, setQuizzes] = useState<QuizRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [studentNames, setStudentNames] = useState<Record<string,string>>({});
@@ -39,7 +40,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     const { data: profile } = await supabase.from('profiles').select('school_id').eq('id', user.id).single();
     if (!profile?.school_id) return;
     setSchoolId(profile.school_id);
-    let quizQuery=supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty').eq('school_id',profile.school_id).order('created_at',{ascending:false});
+    let quizQuery=supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty,ai_generated').eq('school_id',profile.school_id).order('created_at',{ascending:false});
     if(user.role==='teacher') quizQuery=quizQuery.eq('created_by',user.id);
     const [s,c,q,assignments] = await Promise.all([
       supabase.from('subjects').select('id,name').eq('school_id',profile.school_id).order('name'),
@@ -84,6 +85,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       });
       const data=await response.json();
       if(!response.ok||!data.success) throw new Error(data.error||'تعذر إنشاء الاختبار.');
+      setDraftGeneratedByAI(true);
       setDraft({title:data.quiz.quizTitle,questions:data.quiz.questions.map((q:GeneratedQuestion)=>({...q,options:q.options.slice(0,4),points:1}))});
       setNotice(`أنشأ الذكاء الاصطناعي ${data.quiz.questions.length} سؤالاً. راجع كل سؤال والإجابة النموذجية قبل الحفظ والنشر.`);
     } catch(err:any){setNotice(err.message||'حدث خطأ أثناء التوليد.');}
@@ -100,7 +102,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   };
   const addQuestion=()=>setDraft(old=>old?({...old,questions:[...old.questions,{questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1}]}):old);
   const removeQuestion=(index:number)=>setDraft(old=>old?({...old,questions:old.questions.filter((_,i)=>i!==index)}):old);
-  const startManualDraft=()=>{setEditingQuizId(null);setDraft({title:topic||'اختبار جديد',questions:Array.from({length:5},()=>({questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1}))});setNotice('أكمل الأسئلة وحدد الإجابة الصحيحة ثم احفظ الاختبار كمسودة أو انشره بعد المراجعة.');};
+  const startManualDraft=()=>{setEditingQuizId(null);setDraftGeneratedByAI(false);setDraft({title:topic||'اختبار جديد',questions:Array.from({length:5},()=>({questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1}))});setNotice('أكمل الأسئلة وحدد الإجابة الصحيحة ثم احفظ الاختبار كمسودة أو انشره بعد المراجعة.');};
 
   const saveDraft=async(publish:boolean)=>{
     if(!draft||!schoolId)return;
@@ -129,7 +131,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         const {data:quiz,error}=await supabase.from('quizzes').insert({
           school_id:schoolId,created_by:user.id,title:draft.title,description:topic||null,
           subject_id:subjectId,class_id:classId,difficulty,duration_minutes:duration,
-          status:'draft',ai_generated:true,source_file_path:sourcePath,question_count:draft.questions.length
+          status:'draft',ai_generated:draftGeneratedByAI,source_file_path:sourcePath,question_count:draft.questions.length
         }).select('id').single();
         if(error||!quiz)throw error||new Error('تعذر حفظ الاختبار.');
         quizId=quiz.id;
@@ -188,6 +190,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       const {data:keys,error:keyError}=await supabase.from('quiz_answer_keys').select('question_id,correct_option_index,rationale').in('question_id',ids);
       if(keyError)throw keyError;
       const keyMap=Object.fromEntries((keys||[]).map((x:any)=>[x.question_id,x]));
+      setDraftGeneratedByAI(Boolean(q.ai_generated));
       setDraft({title:quizResult.data.title,questions:(questionResult.data||[]).map((x:any)=>({questionText:x.question_text,options:x.options,points:x.points,correctIndex:keyMap[x.id]?.correct_option_index??0,explanation:keyMap[x.id]?.rationale||''}))});
       setEditingQuizId(q.id);setTopic(quizResult.data.description||'');setSubjectId(quizResult.data.subject_id||'');setClassId(quizResult.data.class_id||'');
       setDifficulty(quizResult.data.difficulty||'متوسط');setDuration(quizResult.data.duration_minutes||30);setFile(null);setTab('create');
