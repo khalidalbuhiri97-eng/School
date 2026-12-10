@@ -285,7 +285,21 @@ export default function App() {
     try {
       const { data, error } = await supabase.auth.signUp({ email: registerEmail.trim().toLowerCase(), password: registerPassword, options: { data: { full_name: registerName.trim(), requested_role: registerRole } } });
       if (error || !data.user) { setAuthNotice(error?.message || 'تعذر إنشاء الحساب.'); return; }
-      if (!data.session) { setAuthNotice('تم إنشاء الحساب. إذا كان تأكيد البريد مفعلاً، أكّد بريدك ثم سجّل الدخول.'); setAuthMode('login'); return; }
+      // During development, Supabase Email Confirmation is expected to be disabled.
+      // If signUp did not return a session, try a normal password sign-in; never bypass Auth.
+      if (!data.session) {
+        const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
+          email: registerEmail.trim().toLowerCase(),
+          password: registerPassword
+        });
+        if (loginError || !loginData.user) {
+          setAuthNotice('تم استلام طلب إنشاء الحساب، لكن لم يتم فتح جلسة دخول. تأكد من تعطيل Confirm email في إعدادات Supabase Auth ثم حاول تسجيل الدخول.');
+          setAuthMode('login');
+          return;
+        }
+        await loadAuthenticatedProfile(loginData.user.id, loginData.user.user_metadata);
+        return;
+      }
       await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
     } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر إنشاء الحساب. حاول مرة أخرى.'); }
   };
