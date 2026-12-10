@@ -95,3 +95,12 @@ begin
 end;$$;
 revoke all on function public.update_school_profile(text,text,text,text,text) from public;
 grant execute on function public.update_school_profile(text,text,text,text,text) to authenticated;
+
+drop policy if exists lessons_read_school on public.lessons;
+create policy lessons_read_school on public.lessons for select to authenticated using (
+ school_id=public.current_school_id() and (
+ public.current_app_role() in ('admin','teacher','vice_principal','academic_supervisor','registrar','secretary')
+ or public.has_school_permission('manage_lessons')
+ or (is_published=true and class_id is not null and exists(select 1 from public.class_enrollments ce where ce.school_id=lessons.school_id and ce.class_id=lessons.class_id and ce.student_id=auth.uid()))
+ )
+);
