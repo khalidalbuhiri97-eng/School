@@ -103,10 +103,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [loginOtp, setLoginOtp] = useState('');
-  const [loginOtpSent, setLoginOtpSent] = useState(false);
-  const PASSWORDLESS_ADMIN_EMAIL = 'khalidalbuhiri@gmail.com';
-  const [loginRole, setLoginRole] = useState<UserRole>('student');
+  const [registerRole, setRegisterRole] = useState<'student' | 'teacher' | 'parent'>('student');
   const [registerName, setRegisterName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
@@ -209,7 +206,6 @@ export default function App() {
       profile = refreshed.data;
     }
     if (!profile.is_active || profile.is_suspended) throw new Error('هذا الحساب موقوف. يرجى مراجعة إدارة النظام أو المدرسة.');
-    if (!isPlatformAdmin && !profile.school_id) throw new Error('هذا الحساب غير مرتبط بمدرسة. اطلب من مدير المدرسة إنشاء الحساب أو أكمل تسجيل المدرسة.');
     let schoolName = '';
     let schoolLogo = '';
     if (profile.school_id) {
@@ -221,7 +217,7 @@ export default function App() {
     }
     const user: UserProfile = {
       id: profile.id, name: profile.full_name, role: (isPlatformAdmin ? 'platform_admin' : profile.role) as UserRole,
-      email: metadata.email || loginEmail, schoolName: isPlatformAdmin ? 'إدارة منصة التعليم' : schoolName, schoolLogo, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
+      email: metadata.email || loginEmail, schoolName: isPlatformAdmin ? 'إدارة منصة التعليم' : (schoolName || 'بانتظار ربط الحساب بمدرسة'), schoolLogo, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
     };
     setCurrentUser(user);
     setActiveTab(user.role === 'platform_admin' ? 'platform-admin' : user.role === 'student' ? 'student-record' : user.role === 'teacher' ? 'teacher-record' : 'home');
@@ -273,74 +269,25 @@ export default function App() {
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthNotice('');
-    const normalizedEmail = loginEmail.trim().toLowerCase();
-    if (normalizedEmail === PASSWORDLESS_ADMIN_EMAIL) {
-      try {
-        const { error } = await supabase.auth.signInWithOtp({
-          email: normalizedEmail,
-          options: { shouldCreateUser: false }
-        });
-        if (error) throw error;
-        setLoginOtpSent(true);
-        setAuthNotice('أرسلنا رمز تحقق إلى بريدك الإلكتروني. أدخل الرمز لإكمال الدخول.');
-      } catch (error) {
-        setAuthNotice(error instanceof Error ? error.message : 'تعذر إرسال رمز التحقق.');
-      }
-      return;
-    }
+    e.preventDefault(); setAuthNotice('');
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password: loginPassword });
+      const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim().toLowerCase(), password: loginPassword });
       if (error || !data.user) { setAuthNotice(error?.message || 'تعذر تسجيل الدخول.'); return; }
       try { await loadAuthenticatedProfile(data.user.id, data.user.user_metadata); }
       catch (profileError) { await supabase.auth.signOut(); setAuthNotice(profileError instanceof Error ? profileError.message : 'تعذر تحميل ملف الحساب.'); }
     } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر الاتصال بخدمة تسجيل الدخول.'); }
   };
 
-  const verifyPasswordlessAdminOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthNotice('');
-    try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        email: PASSWORDLESS_ADMIN_EMAIL,
-        token: loginOtp.trim(),
-        type: 'email'
-      });
-      if (error || !data.user) throw error || new Error('رمز التحقق غير صحيح.');
-      await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
-      setLoginOtp('');
-      setLoginOtpSent(false);
-    } catch (error) {
-      setAuthNotice(error instanceof Error ? error.message : 'تعذر التحقق من الرمز.');
-    }
-  };
-
   const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthNotice('');
-    if (registerSchoolName.trim().length < 3) {
-      setAuthNotice('يرجى إدخال اسم المدرسة بشكل صحيح.');
-      return;
-    }
+    e.preventDefault(); setAuthNotice('');
+    if (registerName.trim().length < 2) { setAuthNotice('يرجى إدخال الاسم الكامل.'); return; }
+    if (registerPassword.length < 8) { setAuthNotice('كلمة المرور يجب ألا تقل عن 8 أحرف.'); return; }
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: registerEmail.trim(), password: registerPassword,
-        options: { data: {
-          full_name: registerName.trim(), school_name: registerSchoolName.trim(),
-          school_address: registerSchoolAddress.trim(), school_phone: registerSchoolPhone.trim()
-        } }
-      });
-      if (error || !data.user) { setAuthNotice(error?.message || 'تعذر إنشاء حساب المدير.'); return; }
-      if (!data.session) {
-        setAuthNotice('تم إنشاء حساب المدير. تحقق من بريدك الإلكتروني لتفعيل الحساب، ثم سجّل الدخول لإكمال تأسيس المدرسة.');
-        setAuthMode('login');
-        return;
-      }
+      const { data, error } = await supabase.auth.signUp({ email: registerEmail.trim().toLowerCase(), password: registerPassword, options: { data: { full_name: registerName.trim(), requested_role: registerRole } } });
+      if (error || !data.user) { setAuthNotice(error?.message || 'تعذر إنشاء الحساب.'); return; }
+      if (!data.session) { setAuthNotice('تم إنشاء الحساب. إذا كان تأكيد البريد مفعلاً، أكّد بريدك ثم سجّل الدخول.'); setAuthMode('login'); return; }
       await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
-    } catch (error) {
-      setAuthNotice(error instanceof Error ? error.message : 'تعذر تأسيس المدرسة. حاول مرة أخرى.');
-    }
+    } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر إنشاء الحساب. حاول مرة أخرى.'); }
   };
 
   const toggleSchoolStaff = async (member: any) => {
@@ -549,50 +496,47 @@ export default function App() {
 
           <section className="auth-glass-card">
             <div className="auth-card-heading">
-              <span className="auth-eyebrow">مرحباً بعودتك</span>
-              <h2>{loginOtpSent ? 'تحقق من بريدك' : 'سجّل الدخول إلى حسابك'}</h2>
-              <p>{loginOtpSent ? 'أدخل رمز التحقق الذي أرسلناه لإكمال الدخول' : 'كل أدوات مدرستك وتعليمك في مكان واحد'}</p>
+              <span className="auth-eyebrow">{authMode === "register" ? "انضم إلى منصتنا" : "مرحباً بعودتك"}</span>
+              <h2>{authMode === "register" ? "إنشاء حساب جديد" : "سجّل الدخول إلى حسابك"}</h2>
+              <p>{authMode === "register" ? "اختر نوع حسابك وابدأ رحلتك التعليمية" : "كل أدوات مدرستك وتعليمك في مكان واحد"}</p>
             </div>
-
             {platformBanner && <div className="auth-announcement">{platformBanner}</div>}
             {authNotice && <div className="auth-message" role="status">{authNotice}</div>}
-
-            {loginOtpSent ? (
-              <form id="login-form" onSubmit={verifyPasswordlessAdminOtp} className="auth-form">
-                <label htmlFor="login-otp">رمز التحقق</label>
-                <div className="auth-input-wrap">
-                  <Mail aria-hidden="true" />
-                  <input id="login-otp" type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} value={loginOtp} onChange={(e) => setLoginOtp(e.target.value)} placeholder="أدخل الرمز المرسل إلى بريدك" />
-                </div>
-                <button type="submit" className="auth-submit">تحقق وتسجيل الدخول <span>←</span></button>
-                <button type="button" className="auth-back" onClick={() => { setLoginOtpSent(false); setLoginOtp(''); setAuthNotice(''); }}>العودة إلى تسجيل الدخول</button>
-              </form>
-            ) : (
+            {authMode === "login" ? (
               <form id="login-form" onSubmit={handleLogin} className="auth-form">
                 <label htmlFor="login-email">البريد الإلكتروني</label>
-                <div className="auth-input-wrap">
-                  <Mail aria-hidden="true" />
-                  <input id="login-email" type="email" required autoComplete="username" placeholder="name@school.edu" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} />
-                </div>
-                {loginEmail.trim().toLowerCase() !== PASSWORDLESS_ADMIN_EMAIL && <>
-                  <label htmlFor="login-password">كلمة المرور</label>
-                  <div className="auth-input-wrap">
-                    <Lock aria-hidden="true" />
-                    <input id="login-password" type="password" required autoComplete="current-password" placeholder="أدخل كلمة المرور" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} />
-                  </div>
-                </>}
-                <button type="submit" className="auth-submit">
-                  {loginEmail.trim().toLowerCase() === PASSWORDLESS_ADMIN_EMAIL ? 'إرسال رمز الدخول إلى البريد' : 'تسجيل الدخول'}
-                  <span>←</span>
-                </button>
+                <div className="auth-input-wrap"><Mail aria-hidden="true" /><input id="login-email" type="email" required autoComplete="username" placeholder="name@example.com" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} /></div>
+                <label htmlFor="login-password">كلمة المرور</label>
+                <div className="auth-input-wrap"><Lock aria-hidden="true" /><input id="login-password" type="password" required autoComplete="current-password" placeholder="أدخل كلمة المرور" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} /></div>
+                <button type="submit" className="auth-submit">تسجيل الدخول <span>←</span></button>
+              </form>
+            ) : (
+              <form id="register-form" onSubmit={handleRegister} className="auth-form">
+                <label htmlFor="register-name">الاسم الكامل</label>
+                <div className="auth-input-wrap"><User aria-hidden="true" /><input id="register-name" required minLength={2} autoComplete="name" placeholder="اكتب اسمك الكامل" value={registerName} onChange={(e) => setRegisterName(e.target.value)} /></div>
+                <label htmlFor="register-email">البريد الإلكتروني</label>
+                <div className="auth-input-wrap"><Mail aria-hidden="true" /><input id="register-email" type="email" required autoComplete="email" placeholder="name@example.com" value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} /></div>
+                <label htmlFor="register-password">كلمة المرور</label>
+                <div className="auth-input-wrap"><Lock aria-hidden="true" /><input id="register-password" type="password" required minLength={8} autoComplete="new-password" placeholder="8 أحرف على الأقل" value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} /></div>
+                <label htmlFor="register-role">نوع الحساب</label>
+                <div className="auth-input-wrap"><GraduationCap aria-hidden="true" /><select id="register-role" value={registerRole} onChange={(e) => setRegisterRole(e.target.value as "student" | "teacher" | "parent")}><option value="student">طالب / طالبة</option><option value="teacher">معلم / معلمة</option><option value="parent">ولي أمر</option></select></div>
+                <p className="text-xs leading-6 text-slate-500">يمكن لأي شخص إنشاء حساب. سيبقى الحساب بانتظار ربطه بمدرسة قبل الوصول إلى بياناتها. صلاحيات الإدارة لا يمكن اختيارها من التسجيل العام.</p>
+                <button type="submit" className="auth-submit">إنشاء الحساب <span>←</span></button>
               </form>
             )}
-            <div className="auth-card-footer"><span>تعليم</span><i /> <span>تواصل</span><i /> <span>إدارة ذكية</span></div>
+            <div className="auth-card-footer">
+              {authMode === "login" ? <><span>ليس لديك حساب؟</span><button type="button" className="font-bold text-blue-600" onClick={() => { setAuthMode("register"); setAuthNotice(""); }}>إنشاء حساب جديد</button></> : <><span>لديك حساب بالفعل؟</span><button type="button" className="font-bold text-blue-600" onClick={() => { setAuthMode("login"); setAuthNotice(""); }}>تسجيل الدخول</button></>}
+            </div>
           </section>
           <footer className="auth-footer">© {new Date().getFullYear()} {platformName || 'School'} · جميع الحقوق محفوظة</footer>
         </div>
       </main>
     );
+  }
+
+  if (currentUser.schoolName === "بانتظار ربط الحساب بمدرسة") {
+    const roleLabel = currentUser.role === "teacher" ? "معلم" : currentUser.role === "parent" ? "ولي أمر" : "طالب";
+    return <main className="school-auth-page" dir="rtl"><div className="auth-orb auth-orb-one"/><div className="auth-orb auth-orb-two"/><div className="auth-content"><section className="auth-glass-card"><div className="auth-card-heading"><span className="auth-eyebrow">تم إنشاء حسابك بنجاح</span><h2>مرحباً {currentUser.name}</h2><p>نوع الحساب: {roleLabel}</p></div><div className="auth-announcement">حسابك جاهز، لكنه غير مرتبط بمدرسة بعد. اطلب من إدارة مدرستك إضافتك أو ربط حسابك لتفعيل المقررات والدرجات والميزات المدرسية.</div><button className="auth-submit" onClick={handleLogout}>تسجيل الخروج</button></section></div></main>;
   }
 
   if (currentUser.role === 'platform_admin') {
