@@ -22,6 +22,7 @@ export function InvitationCenter({ user }: { user: { id: string; role: string; s
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [inviteUrl, setInviteUrl] = useState('');
+  const [invitations, setInvitations] = useState<any[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -34,6 +35,17 @@ export function InvitationCenter({ user }: { user: { id: string; role: string; s
   useEffect(() => {
     if (selectedClass) setGrade(selectedClass.grade_level || '');
   }, [selectedClass]);
+
+  const refreshInvitations = async () => {
+    const { data, error } = await supabase.functions.invoke('school-user-admin', { body: { action: 'list_invitations' } });
+    if (!error && !data?.error) setInvitations(data?.invitations || []);
+  };
+  useEffect(() => { refreshInvitations(); }, []);
+  const revokeInvitation = async (id: string) => {
+    const { data, error } = await supabase.functions.invoke('school-user-admin', { body: { action: 'revoke_invitation', invitationId: id } });
+    if (error || data?.error) { setNotice(data?.error || error?.message || 'تعذر إلغاء الدعوة.'); return; }
+    setNotice('تم إلغاء رابط الدعوة.'); refreshInvitations();
+  };
 
   const createInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,6 +69,7 @@ export function InvitationCenter({ user }: { user: { id: string; role: string; s
       url.searchParams.set('invite', data.token);
       setInviteUrl(url.toString());
       setNotice('تم إنشاء رابط الدعوة. أرسله إلى الشخص أو الأشخاص المحددين.');
+      await refreshInvitations();
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'تعذر إنشاء رابط الدعوة.');
     } finally { setBusy(false); }
@@ -108,6 +121,18 @@ export function InvitationCenter({ user }: { user: { id: string; role: string; s
       <input readOnly value={inviteUrl} className="form-field text-xs" onFocus={e=>e.currentTarget.select()}/>
       <button type="button" onClick={copyLink} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white"><Copy className="h-4 w-4"/>نسخ الرابط</button>
     </div>}
+    <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+      <div className="mb-3 flex items-center justify-between gap-2"><h4 className="text-sm font-black">روابط الدعوة الصادرة</h4><button type="button" onClick={refreshInvitations} className="text-xs font-bold text-indigo-600">تحديث القائمة</button></div>
+      {invitations.length ? <div className="space-y-2">{invitations.map(inv => {
+        const expired = new Date(inv.expires_at).getTime() <= Date.now();
+        const exhausted = Number(inv.uses_count) >= Number(inv.max_uses);
+        const status = inv.revoked_at ? 'ملغاة' : expired ? 'منتهية' : exhausted ? 'مكتملة الاستخدام' : 'نشطة';
+        return <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-900">
+          <div><div className="text-xs font-bold">{roleLabels[inv.role as InviteRole] || inv.role}</div><div className="mt-1 text-[10px] text-slate-500">الاستخدام {inv.uses_count}/{inv.max_uses} · تنتهي {new Date(inv.expires_at).toLocaleDateString('ar')}</div><div className="mt-1 text-[10px] text-slate-500">{inv.email_restriction || 'غير مرتبطة ببريد محدد'}</div></div>
+          <div className="flex items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${status==='نشطة'?'bg-emerald-100 text-emerald-700':'bg-slate-200 text-slate-600'}`}>{status}</span>{!inv.revoked_at && !expired && !exhausted && <button type="button" onClick={()=>revokeInvitation(inv.id)} className="rounded-lg border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-600">إلغاء الرابط</button>}</div>
+        </div>;
+      })}</div> : <p className="text-xs text-slate-400">لا توجد دعوات صادرة حتى الآن.</p>}
+    </div>
     <div className="mt-4 grid gap-2 text-[11px] text-slate-500 sm:grid-cols-3">
       <div className="flex items-center gap-2"><Users className="h-4 w-4"/>تحديد فئة المستخدم</div>
       <div className="flex items-center gap-2"><Clock3 className="h-4 w-4"/>انتهاء تلقائي للرابط</div>
