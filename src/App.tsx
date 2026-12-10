@@ -932,7 +932,7 @@ export default function App() {
           <div className="flex flex-col gap-4 animate-fadeIn">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">الدروس والملفات التعليمية</h3>
-              <span className="text-[10px] text-emerald-600 font-bold">التنزيل الآمن مفعل 100%</span>
+              <span className="text-[10px] text-emerald-600 font-bold">المحتوى مرتبط بقاعدة البيانات</span>
             </div>
             <div className="flex flex-col gap-3">
               {lessons.length === 0 && <div className="rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center"><BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2"/><p className="text-sm font-bold">لا توجد دروس منشورة</p><p className="text-xs text-slate-500 mt-1">ستظهر المواد التعليمية هنا عند نشرها من المعلم.</p></div>}
@@ -945,15 +945,17 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <button 
                       onClick={() => {
-                        const blob = new Blob([`=== درس: ${lesson.title} ===`], { type: 'text/plain' });
-                        const url = URL.createObjectURL(blob);
+                        if (!lesson.url) {
+                          setLearningError('هذا الدرس لا يحتوي على رابط أو ملف متاح حالياً.');
+                          return;
+                        }
                         const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `${lesson.title}.txt`;
+                        a.href = lesson.url;
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        if (lesson.type === 'pdf' || lesson.type === 'document') a.download = '';
                         a.click();
-                        URL.revokeObjectURL(url);
-                        setLessons(lessons.map(l => l.id === lesson.id ? { ...l, downloaded: true } : l));
-                        alert('✅ تم التنزيل بنجاح!');
+                        setLessons(items => items.map(item => item.id === lesson.id ? { ...item, downloaded: true } : item));
                       }} 
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${lesson.downloaded ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950' : 'bg-indigo-600 text-white shadow'}`}
                     >
