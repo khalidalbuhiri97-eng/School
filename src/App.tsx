@@ -584,7 +584,7 @@ export default function App() {
             <div>
               <span className="font-black text-lg bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">نظام التعليم الثانوي</span>
               <span className="text-xs bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full mr-2 font-bold">
-                {currentUser.role === 'admin' ? 'مدير المدرسة' : currentUser.role === 'teacher' ? 'معلم' : currentUser.role === 'parent' ? 'ولي أمر' : 'طالب ثانوي'}
+                {({admin:'مدير المدرسة',vice_principal:'وكيل المدرسة',secretary:'السكرتارية',academic_supervisor:'مشرف أكاديمي',registrar:'مسؤول التسجيل',teacher:'معلم',student:'طالب',parent:'ولي أمر'} as Record<string,string>)[currentUser.role] || 'مستخدم'}
               </span>
             </div>
           </div>
@@ -599,7 +599,7 @@ export default function App() {
             </button>
 
             <div className="flex items-center gap-2 border-r border-slate-200 dark:border-slate-700 pr-4">
-              <img src={currentUser.avatar} alt={currentUser.name} className="w-9 h-9 rounded-full object-cover border-2 border-indigo-500" />
+              <img src={currentUser.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120'} alt={currentUser.name} className="w-9 h-9 rounded-full object-cover border-2 border-indigo-500" />
               <div className="hidden md:block text-right">
                 <div className="text-xs font-bold">{currentUser.name}</div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">{currentUser.schoolName}</div>
