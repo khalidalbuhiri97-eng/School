@@ -1,99 +1,93 @@
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
+import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 
 dotenv.config();
-
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '24mb' }));
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'highschool-elearning',
-    },
-  },
-});
+app.get('/api/health', (_req, res) => res.json({
+  system_name: 'School Learning Platform', status: 'online',
+  ai_configured: Boolean(process.env.GEMINI_API_KEY), timestamp: new Date().toISOString()
+}));
 
-// Health check endpoint
-app.get('/api/health', (_req, res) => {
-  res.json({
-    system_name: "High School E-Learning Engine",
-    status: 'online',
-    database: 'not_checked',
-    timestamp: new Date().toISOString()
-  });
-});
-
-// AI Quiz Generation from topic or PDF text material & difficulty level
 app.post('/api/ai/generate-quiz', async (req, res) => {
   try {
-    const { topic, sourceText, grade, difficulty = 'متوسط', count = 5, durationMinutes = 5 } = req.body;
-    
-    if (!topic && !sourceText) {
-      return res.status(400).json({ error: 'Topic or source text is required' });
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (!token) return res.status(401).json({ error: 'يجب تسجيل الدخول أولاً.' });
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !anonKey) return res.status(503).json({ error: 'إعدادات قاعدة البيانات غير مكتملة على الخادم.' });
+    const scoped = createClient(supabaseUrl, anonKey, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+    const { data: { user }, error: authError } = await scoped.auth.getUser(token);
+    if (authError || !user) return res.status(401).json({ error: 'جلسة الدخول غير صالحة.' });
+    const { data: profile, error: profileError } = await scoped.from('profiles')
+      .select('id,school_id,role,is_active,is_suspended').eq('id', user.id).single();
+    if (profileError || !profile || !profile.school_id || !profile.is_active || profile.is_suspended) {
+      return res.status(403).json({ error: 'الحساب غير مفعل أو غير مرتبط بمدرسة.' });
     }
+    if (!['teacher','admin','vice_principal'].includes(profile.role)) {
+      return res.status(403).json({ error: 'إنشاء الاختبارات متاح للمعلم والإدارة فقط.' });
+    }
+    if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: 'مفتاح Gemini غير مضبوط في بيئة الخادم.' });
 
-    const prompt = `Generate an educational multiple-choice quiz (MCQ) in Arabic for high school students.
-    Topic: "${topic || 'محتوى تعليمي من ملف PDF'}"
-    Source Material / PDF content: "${sourceText || 'لا يوجد نص إضافي'}"
-    Grade: "${grade || 'الثالث الثانوي'}"
-    Difficulty Level: "${difficulty}"
-    Provide exactly ${count} questions. Each question must have 4 options, the correct option index (0 to 3), and an explanation.`;
+    const { topic, sourceText, pdfBase64, fileName, grade, difficulty = 'متوسط', count = 10 } = req.body || {};
+    const questionCount = Math.max(1, Math.min(50, Number(count) || 10));
+    const hasPdf = typeof pdfBase64 === 'string' && pdfBase64.length > 0;
+    if (!String(topic || '').trim() && !String(sourceText || '').trim() && !hasPdf) {
+      return res.status(400).json({ error: 'أضف عنوان الدرس أو نصاً أو ارفع ملف PDF.' });
+    }
+    if (hasPdf && pdfBase64.length > 22_000_000) return res.status(413).json({ error: 'حجم الملف كبير جداً. الحد الأقصى 16 ميغابايت.' });
 
+    const prompt = `أنت خبير في بناء الاختبارات المدرسية. أنشئ اختبار MCQ باللغة العربية مستنداً حصراً إلى المادة المرفقة/النص المقدم. لا تخترع حقائق غير موجودة في المصدر. إذا لم تكف المادة لعدد الأسئلة المطلوب، أعد العدد الممكن واذكر ذلك في title أو description. الصف: ${grade || 'غير محدد'}. الموضوع: ${topic || fileName || 'محتوى الملف'}. الصعوبة: ${difficulty}. عدد الأسئلة المستهدف: ${questionCount}. لكل سؤال أربعة خيارات متقاربة ومعقولة، وإجابة صحيحة واحدة، وتفسير موجز، ومستوى معرفي. لا تضع الإجابة الصحيحة داخل نص السؤال. أعد JSON فقط وفق المخطط.`;
+    const parts: any[] = [];
+    if (hasPdf) parts.push({ inlineData: { mimeType: 'application/pdf', data: pdfBase64 } });
+    if (sourceText) parts.push({ text: `محتوى إضافي:\n${String(sourceText).slice(0, 50000)}` });
+    parts.push({ text: prompt });
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
-      contents: prompt,
+      model: 'gemini-2.5-flash',
+      contents: parts,
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
           properties: {
             quizTitle: { type: Type.STRING },
-            questions: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  questionText: { type: Type.STRING },
-                  options: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING }
-                  },
-                  correctIndex: { type: Type.INTEGER, description: "0 to 3 index of the correct option" },
-                  explanation: { type: Type.STRING }
-                },
-                required: ["questionText", "options", "correctIndex", "explanation"]
-              }
-            }
+            questions: { type: Type.ARRAY, items: { type: Type.OBJECT,
+              properties: {
+                questionText: { type: Type.STRING },
+                options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                correctIndex: { type: Type.INTEGER },
+                explanation: { type: Type.STRING },
+                difficulty: { type: Type.STRING }
+              },
+              required: ['questionText','options','correctIndex','explanation']
+            }}
           },
-          required: ["quizTitle", "questions"]
+          required: ['quizTitle','questions']
         }
       }
     });
-
-    const quizData = JSON.parse(response.text || '{}');
-    res.json({ success: true, quiz: quizData, durationMinutes: Number(durationMinutes) || 5 });
+    const quiz = JSON.parse(response.text || '{}');
+    if (!Array.isArray(quiz.questions) || quiz.questions.length === 0) throw new Error('لم يتمكن الذكاء الاصطناعي من إنشاء أسئلة صالحة من المصدر.');
+    const valid = quiz.questions.filter((q: any) => typeof q.questionText === 'string' && Array.isArray(q.options) &&
+      q.options.length === 4 && q.options.every((o: any) => typeof o === 'string' && o.trim()) &&
+      Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex <= 3);
+    if (!valid.length) throw new Error('الأسئلة الناتجة لم تجتز فحص الجودة. جرّب ملفاً أو محتوى أوضح.');
+    res.json({ success: true, quiz: { quizTitle: String(quiz.quizTitle || topic || fileName || 'اختبار جديد'), questions: valid }, sourceFileName: fileName || null });
   } catch (error: any) {
-    console.error('AI Quiz Generation Error:', error);
-    res.status(500).json({ error: error.message || 'Failed to generate quiz with AI' });
+    console.error('AI quiz generation failed:', error);
+    res.status(500).json({ error: error?.message || 'تعذر إنشاء الاختبار.' });
   }
 });
 
 async function startServer() {
-  const vite = await createViteServer({
-    server: { middlewareMode: true },
-    appType: 'spa',
-  });
-
+  const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
   app.use(vite.middlewares);
-
-  const port = process.env.PORT || 3000;
-  app.listen(Number(port), '0.0.0.0', () => {
-    console.log(`High School E-Learning Server running at http://0.0.0.0:${port}`);
-  });
+  const port = Number(process.env.PORT || 3000);
+  app.listen(port, '0.0.0.0', () => console.log(`School server listening on ${port}`));
 }
-
 startServer();
