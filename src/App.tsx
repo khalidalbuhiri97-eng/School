@@ -108,11 +108,12 @@ export default function App() {
 
   // Courses managed by Principal (انشاء مقرر واعتماد مدرس)
   const [courses, setCourses] = useState<Course[]>([]);
+  const [teachers, setTeachers] = useState<{id:string;name:string}[]>([]);
 
   // New Course Form State
   const [newCourseName, setNewCourseName] = useState('');
   const [newCourseGrade, setNewCourseGrade] = useState('الصف الثالث الثانوي');
-  const [newCourseTeacher, setNewCourseTeacher] = useState('أ. فاطمة العمري');
+  const [newCourseTeacher, setNewCourseTeacher] = useState('');
 
   const [principalWord, setPrincipalWord] = useState<string>(() => {
     return localStorage.getItem('sallou_principal_word') || 'أبنائنا الطلاب وزميلاتي وزملائي المعلمين، نتمنى لكم فصلاً دراسياً متميزاً مليئاً بالجد والاجتهاد.';
@@ -385,6 +386,37 @@ export default function App() {
   }, [activeTab, currentUser?.id, currentUser?.schoolId, currentUser?.role]);
 
   useEffect(() => {
+    if (activeTab !== 'home' || currentUser?.role !== 'admin' || !currentUser.schoolId) return;
+    let cancelled = false;
+    const loadAcademicAdminData = async () => {
+      const [subjectResult, classResult, assignmentResult, teacherResult] = await Promise.all([
+        supabase.from('subjects').select('id, name').eq('school_id', currentUser.schoolId).order('name'),
+        supabase.from('classes').select('id, name, grade_level').eq('school_id', currentUser.schoolId).eq('is_active', true),
+        supabase.from('teacher_assignments').select('subject_id, class_id, teacher_id').eq('school_id', currentUser.schoolId),
+        supabase.from('profiles').select('id, full_name').eq('school_id', currentUser.schoolId).eq('role', 'teacher').eq('is_active', true).order('full_name')
+      ]);
+      if (cancelled) return;
+      if (teacherResult.data) setTeachers(teacherResult.data.map((teacher: any) => ({id:teacher.id,name:teacher.full_name})));
+      if (subjectResult.data) {
+        const classMap = new Map((classResult.data || []).map((item: any) => [item.id,item]));
+        const teacherMap = new Map((teacherResult.data || []).map((item: any) => [item.id,item.full_name]));
+        const coursesMapped = subjectResult.data.map((subject: any) => {
+          const assignment = (assignmentResult.data || []).find((item: any) => item.subject_id === subject.id);
+          const assignedClass: any = assignment ? classMap.get(assignment.class_id) : null;
+          return {
+            id: subject.id, courseName: subject.name, grade: assignedClass?.grade_level || 'غير محدد',
+            assignedTeacher: assignment ? (teacherMap.get(assignment.teacher_id) || 'معلم') : 'لم يحدد بعد',
+            status: 'active' as const
+          };
+        });
+        setCourses(coursesMapped);
+      }
+    };
+    loadAcademicAdminData().catch(() => { if (!cancelled) setLoginError('تعذر تحميل بيانات المقررات والمعلمين.'); });
+    return () => { cancelled = true; };
+  }, [activeTab, currentUser?.id, currentUser?.schoolId, currentUser?.role]);
+
+  useEffect(() => {
     if (activeTab !== 'budget' || !currentUser || currentUser.role !== 'admin' || !currentUser.schoolId) return;
     let cancelled = false;
     setBudgetLoading(true);
@@ -480,20 +512,46 @@ export default function App() {
     setCurrentUser(null);
   };
 
-  const handleCreateCourse = (e: React.FormEvent) => {
+  const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCourseName) return;
-    const newCrs: Course = {
-      id: 'crs-' + Date.now(),
-      courseName: newCourseName,
-      grade: newCourseGrade,
-      assignedTeacher: newCourseTeacher,
-      status: 'active'
-    };
-    setCourses([newCrs, ...courses]);
+    if (!currentUser?.schoolId || currentUser.role !== 'admin' || !newCourseName.trim()) return;
+    const { data: subject, error: subjectError } = await supabase.from('subjects').insert({
+      school_id: currentUser.schoolId, name: newCourseName.trim()
+    }).select('id').single();
+    if (subjectError || !subject) {
+      alert('تعذر إنشاء المقرر: ' + (subjectError?.message || 'خطأ غير معروف'));
+      return;
+    }
+    let classId: string | null = null;
+    const { data: existingClass } = await supabase.from('classes').select('id')
+      .eq('school_id', currentUser.schoolId).eq('name', newCourseGrade).maybeSingle();
+    if (existingClass?.id) classId = existingClass.id;
+    else {
+      const { data: settings } = await supabase.from('school_settings').select('academic_year')
+        .eq('school_id', currentUser.schoolId).maybeSingle();
+      const { data: createdClass, error: classError } = await supabase.from('classes').insert({
+        school_id: currentUser.schoolId, name: newCourseGrade, grade_level: newCourseGrade,
+        academic_year: settings?.academic_year || '2026-2027'
+      }).select('id').single();
+      if (classError || !createdClass) {
+        alert('تم إنشاء المادة لكن تعذر إنشاء الصف: ' + (classError?.message || 'خطأ غير معروف'));
+        return;
+      }
+      classId = createdClass.id;
+    }
+    if (newCourseTeacher) {
+      const { error: assignmentError } = await supabase.from('teacher_assignments').insert({
+        school_id: currentUser.schoolId, teacher_id: newCourseTeacher,
+        class_id: classId, subject_id: subject.id
+      });
+      if (assignmentError) {
+        alert('تم إنشاء المادة والصف لكن تعذر إسناد المعلم: ' + assignmentError.message);
+      }
+    }
     setNewCourseName('');
+    setNewCourseTeacher('');
     setShowCreateCourseModal(false);
-    alert(`📚 تم إنشاء المقرر (${newCourseName}) واعتماد المعلم (${newCourseTeacher}) بنجاح!`);
+    setActiveTab('home');
   };
 
   const handleGenerateAiQuiz = async (e: React.FormEvent) => {
@@ -1132,11 +1190,10 @@ export default function App() {
               <div>
                 <label className="text-slate-400 mb-1 block">اعتماد المعلم للمقرر:</label>
                 <select value={newCourseTeacher} onChange={(e) => setNewCourseTeacher(e.target.value)} className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 border border-slate-700 font-bold text-indigo-500">
-                  <option value="أ. فاطمة العمري">أ. فاطمة العمري (رياضيات)</option>
-                  <option value="د. أحمد القحطاني">د. أحمد القحطاني (فيزياء)</option>
-                  <option value="أ. سعيد الزهراني">أ. سعيد الزهراني (كيمياء)</option>
-                  <option value="أ. سامي الغامدي">أ. سامي الغامدي (لغة عربية)</option>
+                  <option value="">بدون إسناد معلم حالياً</option>
+                  {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}
                 </select>
+                {teachers.length === 0 && <p className="text-[10px] text-amber-600 mt-1">لا يوجد معلمون نشطون مرتبطون بهذه المدرسة حتى الآن.</p>}
               </div>
               <div className="flex justify-end pt-2">
                 <button type="submit" className="px-5 py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow">إنشاء واعتماد المقرر</button>
