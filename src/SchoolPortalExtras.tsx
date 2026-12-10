@@ -131,17 +131,19 @@ export function SchoolDirectory({user}:{user:User}) {
 }
 
 export function SchoolBrandingSettings({user}:{user:User}) {
+ const [canEdit,setCanEdit]=useState(user.role==='admin');
  const [values,setValues]=useState({name:user.schoolName,address:'',phone:'',email:'',logo:''});
  const [directory,setDirectory]=useState({listed:false,description:'',city:'',website:''});
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
- useEffect(()=>{(async()=>{const p=await supabase.from('profiles').select('school_id').eq('id',user.id).single();if(!p.data?.school_id)return;const s=await supabase.from('schools').select('name,address,phone,email,logo_path,city,website,public_description,is_listed').eq('id',p.data.school_id).single();if(s.data){setValues({name:s.data.name||'',address:s.data.address||'',phone:s.data.phone||'',email:s.data.email||'',logo:s.data.logo_path||''});setDirectory({listed:!!s.data.is_listed,description:s.data.public_description||'',city:s.data.city||'',website:s.data.website||''})}})()},[user.id]);
+ useEffect(()=>{if(user.role==='admin'){setCanEdit(true)}else{supabase.from('school_staff_permissions').select('permissions').eq('user_id',user.id).maybeSingle().then(({data})=>setCanEdit(data?.permissions?.manage_school_profile===true))}(async()=>{const p=await supabase.from('profiles').select('school_id').eq('id',user.id).single();if(!p.data?.school_id)return;const s=await supabase.from('schools').select('name,address,phone,email,logo_path,city,website,public_description,is_listed').eq('id',p.data.school_id).single();if(s.data){setValues({name:s.data.name||'',address:s.data.address||'',phone:s.data.phone||'',email:s.data.email||'',logo:s.data.logo_path||''});setDirectory({listed:!!s.data.is_listed,description:s.data.public_description||'',city:s.data.city||'',website:s.data.website||''})}})()},[user.id]);
  const save=async()=>{setBusy(true);const {error}=await supabase.rpc('update_school_profile',{p_name:values.name,p_address:values.address,p_phone:values.phone,p_email:values.email,p_logo_path:values.logo});if(error){setNotice(error.message);setBusy(false);return}const {error:dirError}=await supabase.rpc('set_school_directory_visibility',{p_is_listed:directory.listed,p_description:directory.description,p_city:directory.city,p_website:directory.website});setNotice(dirError?dirError.message:'تم حفظ بيانات المدرسة وإعدادات ظهورها.');setBusy(false)};
+ if(!canEdit)return null;
  return <section dir="rtl" className="space-y-4 rounded-2xl border bg-white p-5 dark:border-slate-700 dark:bg-slate-800"><div><h3 className="text-xl font-black">هوية المدرسة وإعدادات الدليل</h3><p className="mt-1 text-sm text-slate-500">هذه الإعدادات متاحة لمدير المدرسة فقط.</p></div>
   <div className="grid gap-3 sm:grid-cols-2">{[['name','اسم المدرسة'],['address','العنوان'],['phone','الهاتف'],['email','البريد الرسمي'],['logo','رابط شعار المدرسة']].map(([key,label])=><label key={key} className="text-xs font-bold">{label}<input className={field+' mt-1'} value={(values as any)[key]} onChange={e=>setValues(v=>({...v,[key]:e.target.value}))}/></label>)}</div>
   {values.logo&&<img src={values.logo} alt="شعار المدرسة" className="h-20 w-20 rounded-xl border object-contain p-2"/>}
   <div className="border-t pt-4 dark:border-slate-700"><label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={directory.listed} onChange={e=>setDirectory(v=>({...v,listed:e.target.checked}))}/>إظهار المدرسة في دليل المدارس العام للمستخدمين المسجلين</label><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className={field} placeholder="المدينة" value={directory.city} onChange={e=>setDirectory(v=>({...v,city:e.target.value}))}/><input className={field} placeholder="الموقع الإلكتروني" value={directory.website} onChange={e=>setDirectory(v=>({...v,website:e.target.value}))}/><textarea className={field+' sm:col-span-2'} rows={3} placeholder="نبذة عامة عن المدرسة" value={directory.description} onChange={e=>setDirectory(v=>({...v,description:e.target.value}))}/></div></div>
-  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}<button disabled={busy||user.role!=='admin'} onClick={save} className={primary}>{busy?'جارٍ الحفظ...':'حفظ إعدادات المدرسة'}</button>
+  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}<button disabled={busy||!canEdit} onClick={save} className={primary}>{busy?'جارٍ الحفظ...':'حفظ إعدادات المدرسة'}</button>
  </section>;
 }
 
@@ -160,10 +162,7 @@ export function StaffAccessManager({user}:{user:User}) {
  const [busy,setBusy]=useState('');
  const [notice,setNotice]=useState('');
  const load=async()=>{
-  const [p,g]=await Promise.all([
-   supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').eq('role','admin').neq('id',user.id).limit(0),
-   supabase.from('school_staff_permissions').select('user_id,permissions')
-  ]);
+  const {data:g}=await supabase.from('school_staff_permissions').select('user_id,permissions');
   const {data:people,error}=await supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').neq('role','admin').order('full_name');
   if(error){setNotice(error.message);return}
   setMembers(people||[]);
@@ -191,6 +190,7 @@ export function StaffAccessManager({user}:{user:User}) {
 }
 
 export function LessonCenter({user}:{user:User}) {
+ const [canCreate,setCanCreate]=useState(user.role==='admin'||user.role==='teacher');
  const [classes,setClasses]=useState<any[]>([]);
  const [subjects,setSubjects]=useState<any[]>([]);
  const [lessons,setLessons]=useState<any[]>([]);
@@ -205,7 +205,6 @@ export function LessonCenter({user}:{user:User}) {
  const [schoolId,setSchoolId]=useState('');
  const teacher=user.role==='teacher';
  const student=user.role==='student';
- const canCreate=user.role==='admin'||user.role==='teacher';
  const load=async()=>{
   const p=await supabase.from('profiles').select('school_id').eq('id',user.id).single();
   const sid=p.data?.school_id;if(!sid)return;setSchoolId(sid);
@@ -217,7 +216,7 @@ export function LessonCenter({user}:{user:User}) {
   const ids=classRows.map(x=>x.id).filter(Boolean);
   if(ids.length){let q=supabase.from('lessons').select('id,title,description,content_type,external_url,class_id,subject_id,teacher_id,is_published,published_at,created_at,class:classes(name),subject:subjects(name),teacher:profiles!lessons_teacher_id_fkey(full_name)').in('class_id',ids).order('created_at',{ascending:false});if(teacher)q=q.eq('teacher_id',user.id);const {data}=await q;setLessons(data||[])}else setLessons([]);
  };
- useEffect(()=>{load()},[user.id]);
+ useEffect(()=>{load();if(user.role!=='admin'&&user.role!=='teacher')supabase.from('school_staff_permissions').select('permissions').eq('user_id',user.id).maybeSingle().then(({data})=>setCanCreate(data?.permissions?.manage_lessons===true));},[user.id,user.role]);
  const save=async(e:React.FormEvent)=>{
   e.preventDefault();setBusy(true);setNotice('');
   if(!/^https?:\/\//i.test(url)){setNotice('أدخل رابطاً يبدأ بـ https:// أو http://');setBusy(false);return}
