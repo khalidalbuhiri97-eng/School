@@ -246,10 +246,6 @@ export default function App() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthNotice('');
-    if (registerRole !== 'admin') {
-      setAuthNotice('إنشاء حسابات الموظفين والطلاب متاح لمدير المدرسة من داخل لوحة الإدارة فقط.');
-      return;
-    }
     if (registerSchoolName.trim().length < 3) {
       setAuthNotice('يرجى إدخال اسم المدرسة بشكل صحيح.');
       return;
