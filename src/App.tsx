@@ -622,14 +622,14 @@ export default function App() {
           </button>
           <button
             onClick={() => setActiveTab('messages')}
-            className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'chat' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+            className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'messages' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
           >
             <MessageSquare className="w-4 h-4" />
             المراسلات الفورية
           </button>
-          <button onClick={() => setActiveTab('notifications')} className="side-nav-item"><Bell className="h-4 w-4"/><span className="flex-1 text-right">الإشعارات</span>{unreadNotifications>0&&<span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] text-white">{unreadNotifications>99?'99+':unreadNotifications}</span>}</button>
-          {currentUser.role === 'admin' && <button onClick={() => setActiveTab('school-directory')} className="side-nav-item"><Building2 className="h-4 w-4"/>دليل المدارس والتواصل</button>}
-          <button onClick={() => setActiveTab('lesson-center')} className="side-nav-item"><Video className="h-4 w-4"/>المحاضرات والروابط</button>
+          <button onClick={() => setActiveTab('notifications')} className="side-nav-item" data-active={activeTab === "notifications"}><Bell className="h-4 w-4"/><span className="flex-1 text-right">الإشعارات</span>{unreadNotifications>0&&<span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] text-white">{unreadNotifications>99?'99+':unreadNotifications}</span>}</button>
+          {currentUser.role === 'admin' && <button onClick={() => setActiveTab('school-directory')} className="side-nav-item" data-active={activeTab === "school-directory"}><Building2 className="h-4 w-4"/>دليل المدارس والتواصل</button>}
+          <button onClick={() => setActiveTab('lesson-center')} className="side-nav-item" data-active={activeTab === "lesson-center"}><Video className="h-4 w-4"/>المحاضرات والروابط</button>
           {['admin','vice_principal','secretary','academic_supervisor','registrar','teacher'].includes(currentUser.role) && (
             <button
               onClick={() => setActiveTab('operations')}
