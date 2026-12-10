@@ -76,15 +76,15 @@ export default function PlatformAdminDashboard({user,onLogout}:{user:PlatformUse
 
  const run=async(id:string,action:()=>Promise<any>,success:string)=>{
   setBusyId(id);setNotice('');
-  try{await action();setNotice(success);await load(true)}
+  try{await action();await load(true);setNotice(success)}
   catch(error){setNotice(error instanceof Error?error.message:'تعذر تنفيذ العملية.')}
   finally{setBusyId('')}
  };
  const changeSchoolStatus=(school:any)=>{const active=!school.is_active;if(!window.confirm(`هل تريد ${active?'تفعيل':'إيقاف'} مدرسة «${school.name}»؟`))return;void run(school.id,()=>invoke('set_school_status',{schoolId:school.id,active}),active?'تم تفعيل المدرسة.':'تم إيقاف المدرسة.');};
  const changeUserStatus=(person:any)=>{const suspended=person.is_active&&!person.is_suspended;const reason=suspended?(window.prompt('سبب إيقاف الحساب (اختياري):')||'قرار إداري من المنصة'):'';if(!window.confirm(`هل تريد ${suspended?'إيقاف':'إعادة تفعيل'} حساب «${person.full_name}»؟`))return;void run(person.id,()=>invoke('set_user_status',{userId:person.id,suspended,reason}),suspended?'تم إيقاف الحساب.':'تمت إعادة تفعيل الحساب.');};
  const saveAdmin=(payload:any)=>void run(payload.userId,()=>invoke('update_platform_admin',payload),'تم تحديث صلاحيات مسؤول المنصة.');
- const createSchool=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setNotice('');try{await invoke('create_school',schoolForm);setSchoolForm({name:'',city:'',address:'',phone:'',schoolEmail:'',directorName:'',directorEmail:''});setShowSchoolForm(false);setNotice('تم إنشاء المدرسة وإرسال دعوة مديرها إلى البريد المحدد.');await load(true)}catch(error){setNotice(error instanceof Error?error.message:'تعذر إنشاء المدرسة.')}finally{setSaving(false)}};
- const createAdmin=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setNotice('');try{await invoke('create_platform_admin',{...adminForm,permissions:newPermissions});setAdminForm({fullName:'',email:'',note:''});setNewPermissions(blankPermissions());setShowAdminForm(false);setNotice('تمت إضافة مسؤول المنصة وإرسال دعوة الدخول إلى بريده.');await load(true)}catch(error){setNotice(error instanceof Error?error.message:'تعذر إضافة مسؤول المنصة.')}finally{setSaving(false)}};
+ const createSchool=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setNotice('');try{await invoke('create_school',schoolForm);setSchoolForm({name:'',city:'',address:'',phone:'',schoolEmail:'',directorName:'',directorEmail:''});setShowSchoolForm(false);await load(true);setNotice('تم إنشاء المدرسة وإرسال دعوة مديرها إلى البريد المحدد.')}catch(error){setNotice(error instanceof Error?error.message:'تعذر إنشاء المدرسة.')}finally{setSaving(false)}};
+ const createAdmin=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setNotice('');try{await invoke('create_platform_admin',{...adminForm,permissions:newPermissions});setAdminForm({fullName:'',email:'',note:''});setNewPermissions(blankPermissions());setShowAdminForm(false);await load(true);setNotice('تمت إضافة مسؤول المنصة وإرسال دعوة الدخول إلى بريده.')}catch(error){setNotice(error instanceof Error?error.message:'تعذر إضافة مسؤول المنصة.')}finally{setSaving(false)}};
 
  const allNav=[
   {id:'overview',label:'نظرة عامة',icon:LayoutDashboard,allowed:can('view_analytics')},
