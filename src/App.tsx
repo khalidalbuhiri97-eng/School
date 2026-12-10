@@ -589,7 +589,7 @@ export default function App() {
   }
 
   if (currentUser.role === 'platform_admin') {
-    return <PlatformAdminDashboard user={currentUser} />;
+    return <PlatformAdminDashboard user={currentUser} onLogout={handleLogout} />;
   }
 
   return (
