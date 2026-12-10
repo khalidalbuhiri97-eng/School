@@ -122,3 +122,11 @@ button:active:not(:disabled) {
 .brand-shadow {
   box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.25);
 }
+
+@media (max-width: 767px) {
+  .side-nav-item {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
