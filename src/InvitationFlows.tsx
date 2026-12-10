@@ -18,7 +18,7 @@ export function InvitationCenter({ user }: { user: { id: string; role: string; s
   const [email, setEmail] = useState('');
   const [expiresDays, setExpiresDays] = useState('7');
   const [maxUses, setMaxUses] = useState('1');
-  const [permissions, setPermissions] = useState({ manage_classes: false, manage_staff: false, manage_students: false, view_grades: true, approve_grades: false, manage_attendance: false, manage_announcements: false });
+  const [permissions, setPermissions] = useState({ manage_classes: false, manage_staff: false, manage_students: false, view_students: true, view_grades: true, approve_grades: false, view_attendance: true, manage_attendance: false, manage_lessons: false, manage_announcements: false, manage_messages: false, manage_notifications: false, manage_school_profile: false });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [inviteUrl, setInviteUrl] = useState('');
@@ -110,7 +110,7 @@ export function InvitationCenter({ user }: { user: { id: string; role: string; s
       {['vice_principal','secretary','academic_supervisor','registrar'].includes(role) && <div className="md:col-span-2 rounded-2xl border border-blue-100 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
         <div className="mb-3 flex items-center gap-2 text-sm font-black"><ShieldCheck className="h-4 w-4 text-indigo-600"/>الصلاحيات المفوضة لهذا المسؤول</div>
         <div className="grid gap-2 sm:grid-cols-2">
-          {([['manage_classes','إدارة الفصول والمقررات'],['manage_staff','إدارة الحسابات والدعوات'],['manage_students','إدارة سجلات الطلاب'],['view_grades','عرض الدرجات'],['approve_grades','اعتماد النتائج'],['manage_attendance','إدارة الحضور'],['manage_announcements','إدارة الإعلانات']] as [keyof typeof permissions,string][]).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={permissions[key]} onChange={e=>setPermissions(p=>({...p,[key]:e.target.checked}))}/>{label}</label>)}
+          {([['manage_classes','إدارة الفصول والمقررات'],['manage_staff','إدارة الحسابات والدعوات'],['manage_students','إدارة سجلات الطلاب'],['view_students','عرض بيانات الطلاب'],['view_grades','عرض الدرجات'],['approve_grades','مراجعة واعتماد الدرجات'],['view_attendance','عرض سجل الحضور'],['manage_attendance','تسجيل وتعديل الحضور'],['manage_lessons','إدارة المحاضرات والروابط'],['manage_announcements','إدارة الإعلانات'],['manage_messages','إدارة المراسلات'],['manage_notifications','إرسال الإشعارات'],['manage_school_profile','تعديل إعدادات المدرسة']] as [keyof typeof permissions,string][]).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={permissions[key]} onChange={e=>setPermissions(p=>({...p,[key]:e.target.checked}))}/>{label}</label>)}
         </div>
       </div>}
       <button disabled={busy || (role==='student' && !classId)} className="md:col-span-2 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white shadow hover:bg-indigo-700 disabled:opacity-50"><UserPlus className="h-4 w-4"/>{busy?'جارٍ إصدار الرابط...':'إصدار رابط الدعوة'}</button>
