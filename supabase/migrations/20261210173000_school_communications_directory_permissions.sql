@@ -104,3 +104,14 @@ create policy lessons_read_school on public.lessons for select to authenticated 
  or (is_published=true and class_id is not null and exists(select 1 from public.class_enrollments ce where ce.school_id=lessons.school_id and ce.class_id=lessons.class_id and ce.student_id=auth.uid()))
  )
 );
+
+drop policy if exists lessons_staff_insert on public.lessons;
+create policy lessons_staff_insert on public.lessons for insert to authenticated with check (
+ school_id=public.current_school_id() and teacher_id=auth.uid()
+ and (public.current_app_role()='admin' or public.has_school_permission('manage_lessons')
+ or (public.current_app_role()='teacher' and exists(select 1 from public.teacher_assignments ta where ta.school_id=lessons.school_id and ta.teacher_id=auth.uid() and ta.class_id=lessons.class_id and (lessons.subject_id is null or ta.subject_id=lessons.subject_id)))
+);
+drop policy if exists lessons_staff_update on public.lessons;
+create policy lessons_staff_update on public.lessons for update to authenticated using (
+ school_id=public.current_school_id() and (public.current_app_role()='admin' or public.has_school_permission('manage_lessons') or teacher_id=auth.uid())
+) with check(school_id=public.current_school_id());
