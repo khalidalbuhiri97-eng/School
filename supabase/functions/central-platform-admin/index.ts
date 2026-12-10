@@ -65,8 +65,9 @@ Deno.serve(async (req: Request) => {
       update_platform_admin: "manage_platform_admins",
     };
     const permission = required[action];
-    if (!permission) return json({ error: "العملية المطلوبة غير مدعومة." }, 400);
-    if (!hasPermission(permissions, permission)) return json({ error: "ليس لديك الصلاحية اللازمة لتنفيذ هذه العملية." }, 403);
+    if (action !== "snapshot" && !permission) return json({ error: "العملية المطلوبة غير مدعومة." }, 400);
+    if (action === "snapshot" && !permissionKeys.some(key => permissions[key])) return json({ error: "لا توجد صلاحيات نشطة لهذا الحساب." }, 403);
+    if (permission && !hasPermission(permissions, permission)) return json({ error: "ليس لديك الصلاحية اللازمة لتنفيذ هذه العملية." }, 403);
 
     if (action === "snapshot") {
       const [schoolR, profilesR, classesR, platformR, activitiesR, subjects, quizzes, attempts, grades, announcements, library, schedules] = await Promise.all([
