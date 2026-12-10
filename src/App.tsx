@@ -906,6 +906,34 @@ export default function App() {
           </div>
         )}
 
+
+        {activeTab === 'budget' && currentUser.role === 'admin' && (
+          <section className="flex flex-col gap-6 animate-fadeIn">
+            <div><p className="text-xs font-semibold text-indigo-600 mb-1">الإدارة المالية</p><h2 className="text-2xl font-extrabold">ميزانية المدرسة</h2><p className="text-sm text-slate-500 mt-1">إدارة الإيرادات والمصروفات بسجل مالي مرتبط بقاعدة البيانات.</p></div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5"><p className="text-xs text-slate-500">إجمالي الإيرادات</p><p className="text-2xl font-extrabold text-emerald-600 mt-2 tabular-nums">{budgetIncome.toLocaleString('ar-YE')} <span className="text-xs">ر.ي</span></p></div>
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5"><p className="text-xs text-slate-500">إجمالي المصروفات</p><p className="text-2xl font-extrabold text-rose-600 mt-2 tabular-nums">{budgetExpenses.toLocaleString('ar-YE')} <span className="text-xs">ر.ي</span></p></div>
+              <div className="rounded-2xl bg-indigo-600 text-white p-5 shadow-lg"><p className="text-xs text-indigo-100">الرصيد الحالي</p><p className="text-2xl font-extrabold mt-2 tabular-nums">{budgetBalance.toLocaleString('ar-YE')} <span className="text-xs">ر.ي</span></p><p className="text-[10px] text-indigo-100 mt-2">الإيرادات ناقص المصروفات</p></div>
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-4 items-start">
+              <form onSubmit={handleBudgetSubmit} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col gap-4">
+                <div><h3 className="font-bold">إضافة حركة مالية</h3><p className="text-xs text-slate-500 mt-1">اختر نوع الحركة ثم أدخل بياناتها.</p></div>
+                <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => setBudgetForm(v => ({...v, entry_type:'income'}))} className={`rounded-xl py-2.5 text-sm font-bold border ${budgetForm.entry_type === 'income' ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 dark:border-slate-700'}`}>إيراد</button><button type="button" onClick={() => setBudgetForm(v => ({...v, entry_type:'expense'}))} className={`rounded-xl py-2.5 text-sm font-bold border ${budgetForm.entry_type === 'expense' ? 'bg-rose-600 text-white border-rose-600' : 'border-slate-200 dark:border-slate-700'}`}>مصروف</button></div>
+                <label className="text-xs font-semibold">التصنيف<input required value={budgetForm.category} onChange={e=>setBudgetForm(v=>({...v,category:e.target.value}))} placeholder="مثل: صيانة، رسوم، رواتب" className="form-field mt-1"/></label>
+                <label className="text-xs font-semibold">المبلغ بالريال اليمني<input required type="number" min="0.01" step="0.01" value={budgetForm.amount} onChange={e=>setBudgetForm(v=>({...v,amount:e.target.value}))} placeholder="0.00" className="form-field mt-1"/></label>
+                <label className="text-xs font-semibold">التاريخ<input required type="date" value={budgetForm.entry_date} onChange={e=>setBudgetForm(v=>({...v,entry_date:e.target.value}))} className="form-field mt-1"/></label>
+                <label className="text-xs font-semibold">ملاحظات<textarea rows={3} value={budgetForm.description} onChange={e=>setBudgetForm(v=>({...v,description:e.target.value}))} placeholder="تفاصيل الحركة المالية..." className="form-field mt-1 resize-y"/></label>
+                {budgetError && <p role="alert" className="text-xs text-rose-600 leading-5">{budgetError}</p>}
+                <button disabled={budgetSaving} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white py-3 text-sm font-bold">{budgetSaving ? 'جارٍ الحفظ...' : 'حفظ الحركة المالية'}</button>
+              </form>
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between"><div><h3 className="font-bold">سجل الحركات المالية</h3><p className="text-xs text-slate-500 mt-1">{budgetEntries.length} حركة مسجلة</p></div><Wallet className="w-5 h-5 text-indigo-600"/></div>
+                {budgetLoading ? <p className="p-8 text-center text-sm text-slate-500">جارٍ تحميل السجل...</p> : budgetEntries.length === 0 ? <div className="p-10 text-center"><div className="mx-auto w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3"><Wallet className="w-5 h-5 text-slate-400"/></div><p className="font-semibold text-sm">لا توجد حركات مالية بعد</p><p className="text-xs text-slate-500 mt-1">ابدأ بإضافة أول إيراد أو مصروف.</p></div> : <div className="divide-y divide-slate-100 dark:divide-slate-800">{budgetEntries.map(entry=><div key={entry.id} className="p-4 flex items-center gap-3"><div className={`w-10 h-10 rounded-xl flex items-center justify-center ${entry.entry_type === 'income' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950' : 'bg-rose-50 text-rose-600 dark:bg-rose-950'}`}>{entry.entry_type === 'income' ? <TrendingUp className="w-4 h-4"/> : <Download className="w-4 h-4"/>}</div><div className="flex-1 min-w-0"><p className="text-sm font-bold truncate">{entry.category}</p><p className="text-[11px] text-slate-500 truncate">{entry.description || (entry.entry_type === 'income' ? 'إيراد' : 'مصروف')} · {entry.entry_date}</p></div><div className="text-left"><p className={`text-sm font-extrabold tabular-nums ${entry.entry_type === 'income' ? 'text-emerald-600' : 'text-rose-600'}`}>{entry.entry_type === 'income' ? '+' : '−'}{Number(entry.amount).toLocaleString('ar-YE')}</p><button type="button" onClick={()=>deleteBudgetEntry(entry.id)} className="text-[10px] text-slate-400 hover:text-rose-600 mt-1">حذف</button></div></div>)}</div>}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* TAB 5: PROFILE */}
         {activeTab === 'profile' && (
           <div className="flex flex-col gap-4 animate-fadeIn">
