@@ -856,7 +856,7 @@ export default function App() {
         {/* TAB 3: PERSISTENT EXAM WORKFLOWS */}
         {activeTab === 'quizzes' && (
           <div className="space-y-6">
-            {(currentUser.role === 'teacher' || currentUser.role === 'admin') ? (
+            {(['teacher','admin','vice_principal','academic_supervisor'].includes(currentUser.role)) ? (
               <TeacherExamStudio user={currentUser} />
             ) : currentUser.role === 'student' ? (
               <StudentExamPortal user={currentUser} />
