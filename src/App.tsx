@@ -181,6 +181,7 @@ export default function App() {
       email: metadata.email || loginEmail, schoolName, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
     };
     setCurrentUser(user);
+    setActiveTab(user.role === 'student' ? 'student-record' : 'home');
     localStorage.setItem('elearn_auth_user', JSON.stringify(user));
     if (user.role === 'admin') {
       const { data: members } = await supabase.from('profiles').select('id,full_name,role,phone,is_active,is_suspended,created_at').eq('school_id', profile.school_id).order('created_at', { ascending: false });
@@ -621,28 +622,28 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex gap-2 overflow-x-auto py-2 md:flex-col md:py-5 md:px-1">
           <button
             onClick={() => setActiveTab('home')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'home' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+            className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'home' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
           >
             <BookOpen className="w-4 h-4" />
             الرئيسية والإعلانات
           </button>
           <button
             onClick={() => setActiveTab('courses')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'courses' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+            className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'courses' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
           >
             <BookMarked className="w-4 h-4" />
             المقررات والدروس
           </button>
           <button
             onClick={() => setActiveTab('quizzes')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'quizzes' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+            className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'quizzes' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
           >
             <Sparkles className="w-4 h-4" />
             الاختبارات الذكية والتقييم
           </button>
           <button
             onClick={() => setActiveTab('chat')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'chat' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+            className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'chat' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
           >
             <MessageSquare className="w-4 h-4" />
             نقاش الفصل والمجتمع
@@ -650,7 +651,7 @@ export default function App() {
           {['admin','vice_principal','secretary','academic_supervisor','registrar','teacher'].includes(currentUser.role) && (
             <button
               onClick={() => setActiveTab('operations')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'operations' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+              className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'operations' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
             >
               <Building2 className="w-4 h-4" />
               إدارة المدرسة الشاملة
@@ -659,7 +660,7 @@ export default function App() {
           {currentUser.role === 'admin' && (
             <button
               onClick={() => setActiveTab('admin')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'admin' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+              className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'admin' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
             >
               <ShieldCheck className="w-4 h-4" />
               لوحة تحكم المدير المعْتمدة
@@ -934,21 +935,7 @@ export default function App() {
                   <div><h3 className="font-black text-base">إدارة فريق المدرسة</h3><p className="text-xs text-slate-500 mt-1">إنشاء حسابات الوكلاء والسكرتارية والمسؤولين والمعلمين والطلاب.</p></div>
                   <span className="text-xs font-bold bg-blue-50 text-blue-700 rounded-full px-3 py-1.5">{staffMembers.length} حساب</span>
                 </div>
-                <form onSubmit={createSchoolStaff} className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
-                  <input required value={staffName} onChange={e=>setStaffName(e.target.value)} placeholder="الاسم الكامل" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"/>
-                  <input required type="email" value={staffEmail} onChange={e=>setStaffEmail(e.target.value)} placeholder="البريد الإلكتروني" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"/>
-                  <input required type="password" minLength={8} value={staffPassword} onChange={e=>setStaffPassword(e.target.value)} placeholder="كلمة مرور مؤقتة (8 أحرف على الأقل)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"/>
-                  <select value={staffRole} onChange={e=>setStaffRole(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
-                    <option value="vice_principal">وكيل المدرسة</option><option value="secretary">سكرتارية</option><option value="academic_supervisor">مشرف أكاديمي</option><option value="registrar">مسؤول شؤون الطلاب</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option>
-                  </select>
-                  {['vice_principal','secretary','academic_supervisor','registrar'].includes(staffRole) && <div className="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50 p-4">
-                    <div className="mb-3 text-sm font-black text-blue-900">الصلاحيات التي تفوضها لهذا المسؤول</div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      {([['manage_classes','إدارة الفصول والمقررات'],['manage_staff','إدارة حسابات الموظفين'],['manage_students','إدارة سجلات الطلاب'],['view_grades','الاطلاع على الدرجات'],['approve_grades','اعتماد النتائج'],['manage_attendance','إدارة الحضور والغياب'],['manage_announcements','إدارة الإعلانات']] as [keyof typeof staffPermissions,string][]).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={staffPermissions[key]} onChange={e=>setStaffPermissions(old=>({...old,[key]:e.target.checked}))}/>{label}</label>)}
-                    </div>
-                  </div>}
-                  <button disabled={staffBusy} className="md:col-span-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{staffBusy ? 'جارٍ إنشاء الحساب...' : 'إنشاء الحساب وربطه بالمدرسة'}</button>
-                </form>
+                <div className="mb-5 rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-xs leading-6 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">أصبح إنشاء الحسابات عبر روابط الدعوة المخصصة أعلاه. اختر فئة المستخدم والصلاحيات ثم أرسل الرابط إلى الشخص المعني.</div>
                 <div className="space-y-2">
                   {staffMembers.map(member => <div key={member.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-900 p-3">
                     <div><div className="font-bold text-sm">{member.full_name}</div><div className="text-xs text-slate-500">{({admin:'مدير المدرسة',vice_principal:'وكيل المدرسة',secretary:'سكرتارية',academic_supervisor:'مشرف أكاديمي',registrar:'مسؤول شؤون الطلاب',teacher:'معلم',student:'طالب',parent:'ولي أمر'} as Record<string,string>)[member.role] || member.role}</div></div>
