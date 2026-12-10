@@ -7,7 +7,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const allowedRoles = new Set(["teacher", "vice_principal", "secretary", "academic_supervisor", "registrar", "student"]);
+const allowedRoles = new Set(["teacher", "vice_principal", "secretary", "academic_supervisor", "registrar", "student", "parent"]);
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
