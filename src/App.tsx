@@ -5,6 +5,7 @@ import { InvitationCenter, InvitationFlow } from './InvitationFlows';
 import { StudentAcademicPanel, TeacherAcademicPanel } from './RolePanels';
 import { SchoolMessenger, NotificationCenter, SchoolDirectory, SchoolBrandingSettings, StaffAccessManager, LessonCenter, AccountProfileSettings } from './SchoolPortalExtras';
 import { TeacherExamStudio, StudentExamPortal } from './ExamWorkflows';
+import { SchoolTimetable, PlatformLibrary } from './SchoolTimetableLibrary';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -631,6 +632,8 @@ export default function App() {
           <button onClick={() => setActiveTab('notifications')} className="side-nav-item" data-active={activeTab === "notifications"}><Bell className="h-4 w-4"/><span className="flex-1 text-right">الإشعارات</span>{unreadNotifications>0&&<span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] text-white">{unreadNotifications>99?'99+':unreadNotifications}</span>}</button>
           {currentUser.role === 'admin' && <button onClick={() => setActiveTab('school-directory')} className="side-nav-item" data-active={activeTab === "school-directory"}><Building2 className="h-4 w-4"/>دليل المدارس والتواصل</button>}
           <button onClick={() => setActiveTab('lesson-center')} className="side-nav-item" data-active={activeTab === "lesson-center"}><Video className="h-4 w-4"/>المحاضرات والروابط</button>
+          <button onClick={() => setActiveTab('timetable')} className="side-nav-item" data-active={activeTab === "timetable"}><Calendar className="h-4 w-4"/>الجدول المدرسي</button>
+          <button onClick={() => setActiveTab('library')} className="side-nav-item" data-active={activeTab === "library"}><BookOpen className="h-4 w-4"/>المكتبة التعليمية</button>
           {['admin','vice_principal','secretary','academic_supervisor','registrar','teacher'].includes(currentUser.role) && (
             <button
               onClick={() => setActiveTab('operations')}
@@ -935,6 +938,8 @@ export default function App() {
             </div>
           </div>
         )}
+        {activeTab === 'timetable' && <SchoolTimetable user={currentUser} />}
+        {activeTab === 'library' && <PlatformLibrary user={currentUser} />}
         {activeTab === 'operations' && <SchoolOperations user={currentUser} />}
         {activeTab === 'messages' && <SchoolMessenger user={currentUser} />}
         {activeTab === 'notifications' && <NotificationCenter user={currentUser} />}
