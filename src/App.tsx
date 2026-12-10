@@ -161,16 +161,28 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     const loadPlatformSettings = async () => {
-      const { data, error } = await supabase.from('platform_settings').select('key,value')
-        .in('key', ['platform_name','support_email','support_phone','announcement_banner']);
-      if (error || !alive) return;
-      const values = Object.fromEntries((data || []).map((row: any) => [row.key, String(row.value ?? '')]));
-      if (values.platform_name) setPlatformName(values.platform_name);
-      setSupportEmail(values.support_email || '');
-      setSupportPhone(values.support_phone || '');
-      setPlatformBanner(values.announcement_banner || '');
+      try {
+        const { data, error } = await supabase.from('platform_settings').select('key,value')
+          .in('key', ['platform_name','support_email','support_phone','announcement_banner']);
+        if (error || !alive) return;
+        const values = Object.fromEntries((data || []).map((row: any) => [row.key, String(row.value ?? '')]));
+        if (values.platform_name) setPlatformName(values.platform_name);
+        setSupportEmail(values.support_email || '');
+        setSupportPhone(values.support_phone || '');
+        setPlatformBanner(values.announcement_banner || '');
+      } catch (err) {
+        console.warn('Platform settings offline mode active', err);
+      }
     };
     void loadPlatformSettings();
+    try {
+      const cached = localStorage.getItem('elearn_auth_user');
+      if (cached && !currentUser) {
+        setCurrentUser(JSON.parse(cached));
+      }
+    } catch (e) {
+      console.warn('Cached user restore failed', e);
+    }
     return () => { alive = false; };
   }, []);
 
