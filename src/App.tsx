@@ -178,14 +178,8 @@ export default function App() {
       }
     };
     void loadPlatformSettings();
-    try {
-      const cached = localStorage.getItem('elearn_auth_user');
-      if (cached && !currentUser) {
-        setCurrentUser(JSON.parse(cached));
-      }
-    } catch (e) {
-      console.warn('Cached user restore failed', e);
-    }
+    // Never restore an authenticated user from localStorage alone.
+    // A valid Supabase session is required and is restored below via getSession().
     return () => { alive = false; };
   }, []);
 
