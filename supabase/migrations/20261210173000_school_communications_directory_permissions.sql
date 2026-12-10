@@ -176,3 +176,16 @@ begin
 end;$$;
 revoke all on function public.update_own_profile(text,text,text,text,text) from public;
 grant execute on function public.update_own_profile(text,text,text,text,text) to authenticated;
+
+create or replace function public.protect_profile_authority_fields() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid()=old.id and coalesce(auth.role(),'')<>'service_role' then
+  if new.role is distinct from old.role or new.school_id is distinct from old.school_id
+   or new.is_active is distinct from old.is_active or new.is_suspended is distinct from old.is_suspended
+   or new.suspended_until is distinct from old.suspended_until or new.suspension_reason is distinct from old.suspension_reason then
+   raise exception 'لا يمكن تعديل الدور أو حالة الحساب أو المدرسة من إعدادات الملف الشخصي';
+  end if;
+ end if;return new;
+end;$$;
+drop trigger if exists protect_profile_authority_fields on public.profiles;
+create trigger protect_profile_authority_fields before update on public.profiles for each row execute function public.protect_profile_authority_fields();
