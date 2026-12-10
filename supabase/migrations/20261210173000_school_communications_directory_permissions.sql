@@ -204,3 +204,19 @@ revoke all on function public.notify_conversation_message() from public,anon,aut
 revoke all on function public.notify_published_lesson() from public,anon,authenticated;
 revoke all on function public.notify_school_contact_request() from public,anon,authenticated;
 revoke all on function public.protect_profile_authority_fields() from public,anon,authenticated;
+
+drop function if exists public.search_school_directory(text);
+create function public.search_school_directory(p_query text default null)
+returns table(school_id uuid,school_name text,logo_path text,city text,address text,website text,description text,class_count bigint,student_count bigint,academic_average numeric,attendance_rate numeric)
+language sql stable security definer set search_path='' as $$
+ select s.id,s.name,s.logo_path,s.city,s.address,s.website,s.public_description,
+ (select count(*) from public.classes c where c.school_id=s.id and c.is_active=true),
+ (select count(*) from public.profiles p where p.school_id=s.id and p.role='student' and p.is_active=true and coalesce(p.is_suspended,false)=false),
+ (select round(avg(case when gr.max_score>0 then gr.score/gr.max_score*100 end),1) from public.grade_records gr where gr.school_id=s.id and gr.approved_at is not null),
+ (select round(100.0*count(*) filter(where ar.status='present')/nullif(count(*),0),1) from public.attendance_records ar where ar.school_id=s.id)
+ from public.schools s where s.is_active=true and s.is_listed=true
+ and (p_query is null or trim(p_query)='' or s.name ilike '%'||trim(p_query)||'%' or coalesce(s.city,'') ilike '%'||trim(p_query)||'%')
+ order by s.name limit 100;
+$$;
+revoke all on function public.search_school_directory(text) from public,anon;
+grant execute on function public.search_school_directory(text) to authenticated;
