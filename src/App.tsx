@@ -877,7 +877,7 @@ export default function App() {
             ) : (
               <StudentExamPortal user={currentUser} />
             )}
-            {false ? (
+            {activeExam !== null ? (
               <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xl max-w-3xl mx-auto">
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-4 mb-6">
                   <div>
