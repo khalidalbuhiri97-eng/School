@@ -4,7 +4,7 @@ import { FileUp, Sparkles, Save, Send, Clock3, ShieldCheck, RefreshCw, Clipboard
 
 type AppUser = { id: string; name: string; role: string; schoolName: string };
 type GeneratedQuestion = { questionText: string; options: string[]; correctIndex: number; explanation: string; points?: number };
-type QuizRow = { id: string; title: string; status: string; question_count: number; duration_minutes: number; created_at: string };
+type QuizRow = { id: string; title: string; status: string; question_count: number; duration_minutes: number; created_at: string; subject_id?: string | null; class_id?: string | null; difficulty?: string };
 type ReviewRow = { id: string; student_id: string; quiz_id: string; score: number | null; auto_score: number | null; reviewed_score: number | null; status: string; review_status: string; submitted_at: string | null; quiz_title?: string; student_name?: string };
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800';
@@ -23,6 +23,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   const [sourceText, setSourceText] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [draft, setDraft] = useState<{ title: string; questions: GeneratedQuestion[] } | null>(null);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
   const [quizzes, setQuizzes] = useState<QuizRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [studentNames, setStudentNames] = useState<Record<string,string>>({});
@@ -40,7 +41,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     const [s,c,q] = await Promise.all([
       supabase.from('subjects').select('id,name').eq('school_id',profile.school_id).order('name'),
       supabase.from('classes').select('id,name,grade_level').eq('school_id',profile.school_id).eq('is_active',true).order('grade_level'),
-      supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at').eq('school_id',profile.school_id).eq('created_by',user.id).order('created_at',{ascending:false})
+      supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty').eq('school_id',profile.school_id).eq('created_by',user.id).order('created_at',{ascending:false})
     ]);
     setSubjects(s.data || []); setClasses(c.data || []); setQuizzes(q.data || []);
     const quizIds=(q.data||[]).map((x:any)=>x.id);
@@ -104,16 +105,29 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         const {error:uploadError}=await supabase.storage.from('exam-source-files').upload(sourcePath,file,{contentType:'application/pdf',upsert:false});
         if(uploadError) throw uploadError;
       }
-      const {data:quiz,error}=await supabase.from('quizzes').insert({
-        school_id:schoolId,created_by:user.id,title:draft.title,description:topic||null,
-        subject_id:subjectId||null,class_id:classId||null,difficulty,duration_minutes:duration,
-        status:'draft',ai_generated:true,source_file_path:sourcePath,question_count:draft.questions.length
-      }).select('id').single();
-      if(error||!quiz)throw error||new Error('تعذر حفظ الاختبار.');
+      let quizId=editingQuizId;
+      if(quizId){
+        const {error:updateError}=await supabase.from('quizzes').update({
+          title:draft.title,description:topic||null,subject_id:subjectId,class_id:classId,difficulty,
+          duration_minutes:duration,question_count:draft.questions.length,
+          ...(sourcePath?{source_file_path:sourcePath}:{})
+        }).eq('id',quizId).eq('created_by',user.id).eq('status','draft');
+        if(updateError)throw updateError;
+        const {error:deleteError}=await supabase.from('quiz_questions').delete().eq('quiz_id',quizId);
+        if(deleteError)throw deleteError;
+      }else{
+        const {data:quiz,error}=await supabase.from('quizzes').insert({
+          school_id:schoolId,created_by:user.id,title:draft.title,description:topic||null,
+          subject_id:subjectId,class_id:classId,difficulty,duration_minutes:duration,
+          status:'draft',ai_generated:true,source_file_path:sourcePath,question_count:draft.questions.length
+        }).select('id').single();
+        if(error||!quiz)throw error||new Error('تعذر حفظ الاختبار.');
+        quizId=quiz.id;
+      }
       for(let i=0;i<draft.questions.length;i++){
         const q=draft.questions[i];
         const {data:question,error:questionError}=await supabase.from('quiz_questions').insert({
-          quiz_id:quiz.id,question_text:q.questionText,question_type:'single_choice',
+          quiz_id:quizId,question_text:q.questionText,question_type:'single_choice',
           options:q.options,points:q.points||1,sort_order:i+1,explanation:null
         }).select('id').single();
         if(questionError||!question)throw questionError||new Error('تعذر حفظ أحد الأسئلة.');
@@ -123,10 +137,10 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         if(keyError)throw keyError;
       }
       if(publish){
-        const {error:publishError}=await supabase.from('quizzes').update({status:'published',approved_by:user.id,approved_at:new Date().toISOString()}).eq('id',quiz.id).eq('created_by',user.id);
+        const {error:publishError}=await supabase.from('quizzes').update({status:'published',approved_by:user.id,approved_at:new Date().toISOString()}).eq('id',quizId).eq('created_by',user.id);
         if(publishError)throw publishError;
       }
-      setDraft(null);setFile(null);setSourceText('');setTopic('');
+      setDraft(null);setEditingQuizId(null);setFile(null);setSourceText('');setTopic('');
       setNotice(publish?'تم حفظ الاختبار واعتماده ونشره للطلاب.':'تم حفظ الاختبار كمسودة. لن يظهر للطلاب حتى تعتمد نشره.');
       await loadData();
     }catch(err:any){setNotice(err.message||'تعذر حفظ الاختبار.');}
@@ -149,6 +163,25 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       const keyMap=Object.fromEntries((keys.data||[]).map((x:any)=>[x.question_id,x]));
       setAttemptDetails(v=>({...v,[a.id]:(qs||[]).map((q:any)=>({...q,response:responseMap[q.id],key:keyMap[q.id]}))}));
     }catch(err:any){setNotice(err.message||'تعذر تحميل إجابات الطالب.');}
+    finally{setBusy(false);}
+  };
+
+  const editDraft=async(q:QuizRow)=>{
+    setBusy(true);setNotice('');
+    try{
+      const [quizResult,questionResult]=await Promise.all([
+        supabase.from('quizzes').select('id,title,description,subject_id,class_id,difficulty,duration_minutes').eq('id',q.id).single(),
+        supabase.from('quiz_questions').select('id,question_text,options,points,sort_order').eq('quiz_id',q.id).order('sort_order')
+      ]);
+      if(quizResult.error)throw quizResult.error;if(questionResult.error)throw questionResult.error;
+      const ids=(questionResult.data||[]).map((x:any)=>x.id);
+      const {data:keys,error:keyError}=await supabase.from('quiz_answer_keys').select('question_id,correct_option_index,rationale').in('question_id',ids);
+      if(keyError)throw keyError;
+      const keyMap=Object.fromEntries((keys||[]).map((x:any)=>[x.question_id,x]));
+      setDraft({title:quizResult.data.title,questions:(questionResult.data||[]).map((x:any)=>({questionText:x.question_text,options:x.options,points:x.points,correctIndex:keyMap[x.id]?.correct_option_index??0,explanation:keyMap[x.id]?.rationale||''}))});
+      setEditingQuizId(q.id);setTopic(quizResult.data.description||'');setSubjectId(quizResult.data.subject_id||'');setClassId(quizResult.data.class_id||'');
+      setDifficulty(quizResult.data.difficulty||'متوسط');setDuration(quizResult.data.duration_minutes||30);setFile(null);setTab('create');
+    }catch(err:any){setNotice(err.message||'تعذر فتح مسودة الاختبار.');}
     finally{setBusy(false);}
   };
 
@@ -193,7 +226,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       </form>
     </div>}
     {tab==='create'&&draft&&<div className={panel}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black">مراجعة المسودة قبل النشر</h3><p className="text-xs text-slate-500">تحقق من صحة كل سؤال والإجابة والتفسير. مفاتيح الإجابة مخفية عن الطلاب.</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">مسودة غير منشورة</span></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black">{editingQuizId?'تحرير مسودة الاختبار':'مراجعة المسودة قبل النشر'}</h3><p className="text-xs text-slate-500">تحقق من صحة كل سؤال والإجابة والتفسير. مفاتيح الإجابة مخفية عن الطلاب.</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">مسودة غير منشورة</span></div>
       <label className="mb-4 block text-sm font-bold">عنوان الاختبار<input className={field+' mt-1'} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
       <div className="space-y-4">{draft.questions.map((q,i)=><div key={i} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
         <div className="mb-3 flex items-center justify-between"><b>السؤال {i+1}</b><span className="text-xs text-slate-500">درجة السؤال: {q.points||1}</span></div>
@@ -216,7 +249,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     </div>}
     {tab==='library'&&<div className={panel}>
       <h3 className="mb-4 font-black">الاختبارات التي أنشأتها</h3>
-      {quizzes.length===0?<p className="py-8 text-center text-sm text-slate-500">لم تنشئ اختبارات بعد.</p>:<div className="space-y-2">{quizzes.map(q=><div key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><b className="text-sm">{q.title}</b><p className="text-xs text-slate-500">{q.question_count} سؤال • {q.duration_minutes} دقيقة</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{q.status==='published'?'منشور':'مسودة'}</span></div>)}</div>}
+      {quizzes.length===0?<p className="py-8 text-center text-sm text-slate-500">لم تنشئ اختبارات بعد.</p>:<div className="space-y-2">{quizzes.map(q=><div key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><b className="text-sm">{q.title}</b><p className="text-xs text-slate-500">{q.question_count} سؤال • {q.duration_minutes} دقيقة</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{q.status==='published'?'منشور':'مسودة'}</span>{q.status==='draft'&&<button disabled={busy} onClick={()=>editDraft(q)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700">تحرير المسودة</button>}</div></div>)}</div>}
       <button onClick={loadData} className="mt-4 flex items-center gap-2 text-sm font-bold text-indigo-600"><RefreshCw className="h-4 w-4"/>تحديث القائمة</button>
     </div>}
   </div>;
