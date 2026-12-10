@@ -177,8 +177,11 @@ export default function App() {
 
       if (!mounted) return;
       if (error || !profile) {
-        setCurrentUser(null);
-        setLoginError('تم تسجيل الدخول، لكن لم يتم إعداد ملفك في المدرسة. تواصل مع مدير النظام.');
+        await supabase.auth.signOut();
+        if (mounted) {
+          setCurrentUser(null);
+          setLoginError('لم يتم إعداد ملفك في النظام بعد. تواصل مع مدير المدرسة.');
+        }
         return;
       }
       if (!profile.is_active) {
@@ -259,16 +262,20 @@ export default function App() {
     }
 
     setIsSigningIn(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginEmail.trim(),
-      password: loginPassword
-    });
-    setIsSigningIn(false);
-
-    if (error) {
-      setLoginError(error.message === 'Invalid login credentials'
-        ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
-        : 'تعذر تسجيل الدخول: ' + error.message);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
+        password: loginPassword
+      });
+      if (error) {
+        setLoginError(error.message === 'Invalid login credentials'
+          ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+          : 'تعذر تسجيل الدخول: ' + error.message);
+      }
+    } catch {
+      setLoginError('تعذر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت وإعدادات المشروع.');
+    } finally {
+      setIsSigningIn(false);
     }
   };
 
