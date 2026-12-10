@@ -39,6 +39,11 @@ using(exists(select 1 from public.quizzes q where q.id=quiz_id and q.school_id=p
  and (q.created_by=auth.uid() or public.current_app_role() in ('admin','vice_principal'))))
 with check(exists(select 1 from public.quizzes q where q.id=quiz_id and q.school_id=public.current_school_id() and q.status='draft'
  and (q.created_by=auth.uid() or public.current_app_role() in ('admin','vice_principal'))));
+drop policy if exists quiz_answer_keys_teacher_read on public.quiz_answer_keys;
+create policy quiz_answer_keys_teacher_read on public.quiz_answer_keys for select to authenticated
+using(exists(select 1 from public.quiz_questions qq join public.quizzes q on q.id=qq.quiz_id
+ where qq.id=question_id and q.school_id=public.current_school_id()
+ and (q.created_by=auth.uid() or public.current_app_role() in ('admin','vice_principal','academic_supervisor'))));
 drop policy if exists quiz_answer_keys_teacher_only on public.quiz_answer_keys;
 create policy quiz_answer_keys_teacher_only on public.quiz_answer_keys for all to authenticated
 using(exists(select 1 from public.quiz_questions qq join public.quizzes q on q.id=qq.quiz_id
@@ -66,6 +71,7 @@ create policy quiz_review_events_insert_system on public.quiz_review_events for 
 with check(school_id=public.current_school_id() and actor_id=auth.uid() and public.current_app_role() in ('admin','vice_principal','teacher','academic_supervisor'));
 
 revoke update on public.quiz_attempts from authenticated;
+revoke all on function public.submit_quiz_attempt(uuid,jsonb) from public,anon,authenticated;
 revoke insert,update,delete on public.quiz_responses from authenticated;
 
 create or replace function public.submit_quiz_attempt(p_attempt_id uuid,p_answers jsonb,p_time_spent_seconds integer)
