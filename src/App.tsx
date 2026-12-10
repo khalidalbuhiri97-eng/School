@@ -232,9 +232,11 @@ export default function App() {
   const submitExam = async () => {
     if(!activeExam||!activeAttemptId)return;
     const answers=activeExam.questions.map((q,index)=>({question_id:q.id,selected_option_index:selectedAnswers[index]})).filter(v=>v.selected_option_index>=0);
-    const {data,error}=await supabase.rpc('submit_quiz_attempt',{p_attempt_id:activeAttemptId,p_answers:answers});
-    if(error){alert(error.message);return;}
-    setExamScore(Number(data||0));setExamFinished(true);
+    const {data:session}=await supabase.auth.getSession();
+    const response=await fetch('/api/exams/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.session?.access_token||''}`},body:JSON.stringify({attemptId:activeAttemptId,answers})});
+    const result=await response.json();
+    if(!response.ok||!result.success){alert(result.error||'تعذر تسليم الاختبار');return;}
+    setExamScore(Number(result.score||0));setExamFinished(true);
   };
 
   const formatTime = (totalSecs: number) => {
