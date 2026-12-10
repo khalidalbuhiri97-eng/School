@@ -20,7 +20,9 @@ export default function SchoolOperations({user}:{user:{id:string;name:string;rol
   const [attendance,setAttendance]=useState<Row[]>([]);
   const [grades,setGrades]=useState<Row[]>([]);
   const [schedules,setSchedules]=useState<Row[]>([]);
-  const [assignments,setAssignments]=useState<Row[]>([]);\n  const [enrollments,setEnrollments]=useState<Row[]>([]);\n  const [teacherAssignments,setTeacherAssignments]=useState<Row[]>([]);
+  const [assignments,setAssignments]=useState<Row[]>([]);
+  const [enrollments,setEnrollments]=useState<Row[]>([]);
+  const [teacherAssignments,setTeacherAssignments]=useState<Row[]>([]);
   const [budget,setBudget]=useState<Row[]>([]);
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
