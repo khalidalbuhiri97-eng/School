@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -76,13 +77,11 @@ interface ChatMessage {
 }
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('sallou_auth_user');
-    return saved ? JSON.parse(saved) : null;
-  });
-
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
-  const [loginRole, setLoginRole] = useState<UserRole>('admin');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [darkMode, setDarkMode] = useState<boolean>(false);
@@ -167,12 +166,73 @@ export default function App() {
   }, [activeExam, totalSecondsLeft, examFinished]);
 
   useEffect(() => {
-    if (currentUser) {
-      localStorage.setItem('sallou_auth_user', JSON.stringify(currentUser));
-    } else {
-      localStorage.removeItem('sallou_auth_user');
+    let mounted = true;
+
+    const loadAuthenticatedProfile = async (userId: string, email: string) => {
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('id, full_name, role, school_id, grade_level, academic_track, avatar_path, is_active')
+        .eq('id', userId)
+        .single();
+
+      if (!mounted) return;
+      if (error || !profile) {
+        setCurrentUser(null);
+        setLoginError('تم تسجيل الدخول، لكن لم يتم إعداد ملفك في المدرسة. تواصل مع مدير النظام.');
+        return;
+      }
+      if (!profile.is_active) {
+        await supabase.auth.signOut();
+        if (mounted) {
+          setCurrentUser(null);
+          setLoginError('هذا الحساب غير مفعل. يرجى مراجعة إدارة المدرسة.');
+        }
+        return;
+      }
+
+      let schoolName = 'مدرستي';
+      if (profile.school_id) {
+        const { data: school } = await supabase
+          .from('schools')
+          .select('name')
+          .eq('id', profile.school_id)
+          .maybeSingle();
+        if (school?.name) schoolName = school.name;
+      }
+
+      if (!mounted) return;
+      const role = (['admin', 'teacher', 'student'].includes(profile.role) ? profile.role : 'student') as UserRole;
+      setCurrentUser({
+        id: profile.id,
+        name: profile.full_name,
+        role,
+        email,
+        schoolName,
+        grade: profile.grade_level || '',
+        track: profile.academic_track || '',
+        avatar: profile.avatar_path || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
+      });
+    };
+
+    if (isSupabaseConfigured) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (data.session) loadAuthenticatedProfile(data.session.user.id, data.session.user.email || '');
+      });
     }
-  }, [currentUser]);
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        window.setTimeout(() => loadAuthenticatedProfile(session.user.id, session.user.email || ''), 0);
+      } else if (mounted) {
+        setCurrentUser(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('sallou_principal_word', principalWord);
@@ -186,24 +246,35 @@ export default function App() {
     }
   }, [darkMode]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newUser: UserProfile = {
-      id: 'usr-' + Date.now(),
-      name: loginEmail ? loginEmail.split('@')[0] : (loginRole === 'admin' ? 'د. عبدالله الشمري (مدير المدرسة)' : loginRole === 'teacher' ? 'أ. فاطمة العمري' : 'سلطان خالد الدوسري'),
-      role: loginRole,
-      email: loginEmail || `${loginRole}@sallou.edu.sa`,
-      schoolName: 'مدرسة الملك فهد الثانوية النموذجية',
-      grade: 'الصف الثالث الثانوي',
-      track: 'المسار العلمي الطبيعي',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
-    };
-    setCurrentUser(newUser);
+    setLoginError('');
+    if (!isSupabaseConfigured) {
+      setLoginError('إعدادات Supabase غير مكتملة. أضف متغيرات البيئة قبل تسجيل الدخول.');
+      return;
+    }
+    if (!loginEmail.trim() || !loginPassword) {
+      setLoginError('أدخل البريد الإلكتروني وكلمة المرور.');
+      return;
+    }
+
+    setIsSigningIn(true);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: loginEmail.trim(),
+      password: loginPassword
+    });
+    setIsSigningIn(false);
+
+    if (error) {
+      setLoginError(error.message === 'Invalid login credentials'
+        ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+        : 'تعذر تسجيل الدخول: ' + error.message);
+    }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     setCurrentUser(null);
-    localStorage.removeItem('sallou_auth_user');
   };
 
   const handleCreateCourse = (e: React.FormEvent) => {
@@ -334,24 +405,13 @@ export default function App() {
 
           <form onSubmit={handleLogin} className="flex flex-col gap-4 text-xs">
             <div>
-              <label className="text-slate-400 mb-1.5 block font-medium">اختر صفة الدخول:</label>
-              <select 
-                value={loginRole} 
-                onChange={(e) => setLoginRole(e.target.value as UserRole)}
-                className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 font-bold text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-              >
-                <option value="admin">🏛️ مدير المدرسة (إنشاء المقررات واعتماد المعلمين)</option>
-                <option value="teacher">👩‍🏫 معلم (توليد وتصحيح اختبارات PDF)</option>
-                <option value="student">🎓 طالب (حل الاختبارات ومتابعة التقدم)</option>
-              </select>
-            </div>
-
-            <div>
               <label className="text-slate-400 mb-1.5 block font-medium">البريد الإلكتروني:</label>
               <div className="relative flex items-center">
                 <Mail className="absolute right-3.5 w-4 h-4 text-slate-500" />
                 <input 
-                  type="text" 
+                  type="email" 
+                  required
+                  autoComplete="username"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="name@sallou.edu.sa"
@@ -360,8 +420,21 @@ export default function App() {
               </div>
             </div>
 
-            <button type="submit" className="w-full mt-2 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
-              <span>دخول النظام</span>
+            <div>
+              <label className="text-slate-400 mb-1.5 block font-medium">كلمة المرور:</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="أدخل كلمة المرور"
+                className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            {loginError && <p role="alert" className="text-rose-400 text-xs leading-6">{loginError}</p>}
+            <button type="submit" disabled={isSigningIn} className="w-full mt-2 py-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
+              <span>{isSigningIn ? 'جارٍ التحقق...' : 'دخول النظام'}</span>
               <ChevronLeft className="w-4 h-4" />
             </button>
           </form>
