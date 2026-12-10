@@ -175,3 +175,57 @@ export function StaffAccessManager({user}:{user:User}) {
   {!members.length&&<p className="text-sm text-slate-400">لا توجد حسابات موظفين لتفويضها.</p>}
  </section>;
 }
+
+export function LessonCenter({user}:{user:User}) {
+ const [classes,setClasses]=useState<any[]>([]);
+ const [subjects,setSubjects]=useState<any[]>([]);
+ const [lessons,setLessons]=useState<any[]>([]);
+ const [classId,setClassId]=useState('');
+ const [subjectId,setSubjectId]=useState('');
+ const [title,setTitle]=useState('');
+ const [description,setDescription]=useState('');
+ const [url,setUrl]=useState('');
+ const [publish,setPublish]=useState(true);
+ const [notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [schoolId,setSchoolId]=useState('');
+ const teacher=user.role==='teacher';
+ const student=user.role==='student';
+ const canCreate=user.role==='admin'||user.role==='teacher';
+ const load=async()=>{
+  const p=await supabase.from('profiles').select('school_id').eq('id',user.id).single();
+  const sid=p.data?.school_id;if(!sid)return;setSchoolId(sid);
+  let classRows:any[]=[];
+  if(student){const {data}=await supabase.from('class_enrollments').select('class_id,class:classes(id,name,grade_level)').eq('student_id',user.id);classRows=(data||[]).map((x:any)=>x.class).filter(Boolean)}
+  else if(teacher){const {data}=await supabase.from('teacher_assignments').select('class_id,subject_id,class:classes(id,name,grade_level),subject:subjects(id,name)').eq('teacher_id',user.id);classRows=Array.from(new Map((data||[]).map((x:any)=>[x.class_id,x.class])).values()).filter(Boolean);setSubjects(Array.from(new Map((data||[]).map((x:any)=>[x.subject_id,x.subject])).values()).filter(Boolean))}
+  else {const [cl,su]=await Promise.all([supabase.from('classes').select('id,name,grade_level').eq('school_id',sid).eq('is_active',true),supabase.from('subjects').select('id,name').eq('school_id',sid)]);classRows=cl.data||[];setSubjects(su.data||[])}
+  setClasses(classRows);
+  const ids=classRows.map(x=>x.id).filter(Boolean);
+  if(ids.length){let q=supabase.from('lessons').select('id,title,description,content_type,external_url,class_id,subject_id,teacher_id,is_published,published_at,created_at,class:classes(name),subject:subjects(name),teacher:profiles!lessons_teacher_id_fkey(full_name)').in('class_id',ids).order('created_at',{ascending:false});if(teacher)q=q.eq('teacher_id',user.id);const {data}=await q;setLessons(data||[])}else setLessons([]);
+ };
+ useEffect(()=>{load()},[user.id]);
+ const save=async(e:React.FormEvent)=>{
+  e.preventDefault();setBusy(true);setNotice('');
+  if(!/^https?:\/\//i.test(url)){setNotice('أدخل رابطاً يبدأ بـ https:// أو http://');setBusy(false);return}
+  const {error}=await supabase.from('lessons').insert({school_id:schoolId,class_id:classId,subject_id:subjectId||null,teacher_id:user.id,title,description,content_type:'link',external_url:url,is_published:publish,published_at:publish?new Date().toISOString():null});
+  setNotice(error?error.message:'تم حفظ المحاضرة. '+(publish?'أصبحت ظاهرة لطلاب الفصل وأُرسل إشعار لهم.':'حُفظت كمسودة غير منشورة.'));
+  if(!error){setTitle('');setDescription('');setUrl('');await load()}
+  setBusy(false);
+ };
+ return <section dir="rtl" className="space-y-4">
+  <div><h2 className="text-2xl font-black">{student?'محاضراتي وروابط الدروس':'إدارة المحاضرات والروابط'}</h2><p className="mt-1 text-sm text-slate-500">المحاضرات المنشورة تظهر فقط للطلاب المسجلين في الفصل المرتبط بها.</p></div>
+  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}
+  {canCreate&&<form onSubmit={save} className="grid gap-3 rounded-2xl border bg-white p-5 dark:border-slate-700 dark:bg-slate-800 md:grid-cols-2">
+   <h3 className="font-black md:col-span-2">إضافة رابط محاضرة أو لقاء مباشر</h3>
+   <input className={field} required value={title} onChange={e=>setTitle(e.target.value)} placeholder="عنوان المحاضرة"/>
+   <select className={field} required value={classId} onChange={e=>setClassId(e.target.value)}><option value="">اختر الفصل</option>{classes.map(x=><option key={x.id} value={x.id}>{x.name} · {x.grade_level||''}</option>)}</select>
+   <select className={field} value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">اختر المقرر (اختياري)</option>{subjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>
+   <input className={field} required type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="رابط المحاضرة / Zoom / Meet / فيديو"/>
+   <textarea className={field+' md:col-span-2'} rows={2} value={description} onChange={e=>setDescription(e.target.value)} placeholder="وصف مختصر أو تعليمات للطلاب"/>
+   <label className="flex items-center gap-2 text-sm font-bold md:col-span-2"><input type="checkbox" checked={publish} onChange={e=>setPublish(e.target.checked)}/>نشر المحاضرة الآن وإشعار طلاب الفصل</label>
+   <button disabled={busy||!classId} className={primary+' md:col-span-2'}>{busy?'جارٍ الحفظ...':'حفظ المحاضرة'}</button>
+  </form>}
+  <div className="grid gap-3 md:grid-cols-2">{lessons.map(x=><article key={x.id} className="rounded-2xl border bg-white p-5 dark:border-slate-700 dark:bg-slate-800"><div className="flex items-start justify-between gap-2"><div><h3 className="font-black">{x.title}</h3><p className="mt-1 text-xs text-slate-500">{x.subject?.name||'مقرر'} · {x.class?.name||'فصل'}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${x.is_published?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700'}`}>{x.is_published?'منشورة':'مسودة'}</span></div>{x.description&&<p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{x.description}</p>}{x.teacher?.full_name&&<p className="mt-2 text-xs text-slate-500">المعلم: {x.teacher.full_name}</p>}{x.is_published&&x.external_url&&<a href={x.external_url} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white">فتح المحاضرة</a>}</article>)}</div>
+  {!lessons.length&&<p className="rounded-2xl border bg-white p-8 text-center text-sm text-slate-400 dark:bg-slate-800">{student?'لا توجد محاضرات منشورة لفصولك حالياً.':'لا توجد محاضرات مسجلة بعد.'}</p>}
+ </section>;
+}
