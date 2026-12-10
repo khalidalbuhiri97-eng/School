@@ -33,7 +33,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   const [attemptDetails, setAttemptDetails] = useState<Record<string,any[]>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [tab, setTab] = useState<'create'|'review'|'library'>('create');
+  const [tab, setTab] = useState<'create'|'review'|'library'>(user.role==='academic_supervisor'?'review':'create');
 
   const loadData = useCallback(async () => {
     const { data: profile } = await supabase.from('profiles').select('school_id').eq('id', user.id).single();
@@ -211,13 +211,13 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-xl font-black">مركز الاختبارات الذكية</h2><p className="mt-1 text-sm text-slate-500">إنشاء من ملفات PDF، مراجعة الأسئلة، نشر الاختبار، واعتماد درجات الطلاب.</p></div>
       <div className="flex gap-2">
-        <button onClick={()=>setTab('create')} className={`rounded-xl px-4 py-2 text-sm font-bold ${tab==='create'?'bg-indigo-600 text-white':'bg-white text-slate-600 border'}`}>إنشاء اختبار</button>
+        {user.role!=='academic_supervisor'&&<button onClick={()=>setTab('create')} className={`rounded-xl px-4 py-2 text-sm font-bold ${tab==='create'?'bg-indigo-600 text-white':'bg-white text-slate-600 border'}`}>إنشاء اختبار</button>}
         <button onClick={()=>setTab('review')} className={`rounded-xl px-4 py-2 text-sm font-bold ${tab==='review'?'bg-indigo-600 text-white':'bg-white text-slate-600 border'}`}>مراجعة النتائج ({reviews.filter(r=>r.review_status!=='approved').length})</button>
         <button onClick={()=>setTab('library')} className={`rounded-xl px-4 py-2 text-sm font-bold ${tab==='library'?'bg-indigo-600 text-white':'bg-white text-slate-600 border'}`}>اختباراتي ({quizzes.length})</button>
       </div>
     </div>
     {notice&&<div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">{notice}</div>}
-    {tab==='create'&&<div className={panel}>
+    {tab==='create'&&user.role!=='academic_supervisor'&&<div className={panel}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-indigo-600"/><h3 className="font-black">إنشاء اختبار بمساعدة الذكاء الاصطناعي</h3></div><button type="button" onClick={startManualDraft} className="rounded-xl border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">إنشاء اختبار يدوي</button></div>
       <form onSubmit={generate} className="grid gap-4 md:grid-cols-2">
         <label className="text-sm font-bold">عنوان الدرس أو الموضوع<input className={field+' mt-1'} value={topic} onChange={e=>setTopic(e.target.value)} placeholder="مثال: قوانين نيوتن للحركة"/></label>
@@ -235,7 +235,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         <button disabled={busy} className="md:col-span-2 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-indigo-700 to-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60"><Sparkles className="h-5 w-5"/>{busy?'جارٍ تحليل المصدر وإنشاء الأسئلة...':'إنشاء مسودة الاختبار بالذكاء الاصطناعي'}</button>
       </form>
     </div>}
-    {tab==='create'&&draft&&<div className={panel}>
+    {tab==='create'&&user.role!=='academic_supervisor'&&draft&&<div className={panel}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black">{editingQuizId?'تحرير مسودة الاختبار':'مراجعة المسودة قبل النشر'}</h3><p className="text-xs text-slate-500">تحقق من صحة كل سؤال والإجابة والتفسير. مفاتيح الإجابة مخفية عن الطلاب.</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">مسودة غير منشورة</span></div>
       <label className="mb-4 block text-sm font-bold">عنوان الاختبار<input className={field+' mt-1'} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
       <button type="button" onClick={addQuestion} className="mb-4 rounded-xl border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">+ إضافة سؤال</button>
