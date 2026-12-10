@@ -27,9 +27,19 @@ Deno.serve(async (req: Request) => {
     if (authError || !caller) return new Response(JSON.stringify({ error: "Invalid session" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: manager, error: managerError } = await admin.from("profiles").select("school_id, role, is_active").eq("id", caller.id).single();
-    if (managerError || !manager || manager.role !== "admin" || !manager.school_id || manager.is_active !== true) {
-      return new Response(JSON.stringify({ error: "Only an active school director can create school accounts" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const { data: manager, error: managerError } = await admin.from("profiles").select("school_id, role, is_active, is_suspended").eq("id", caller.id).single();
+    if (managerError || !manager || !manager.school_id || manager.is_active !== true || manager.is_suspended === true) {
+      return new Response(JSON.stringify({ error: "An active school account is required" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    let canManageStaff = manager.role === "admin";
+    if (!canManageStaff) {
+      const { data: grant } = await admin.from("school_staff_permissions")
+        .select("id").eq("school_id", manager.school_id).eq("user_id", caller.id)
+        .contains("permissions", { manage_staff: true }).maybeSingle();
+      canManageStaff = Boolean(grant);
+    }
+    if (!canManageStaff) {
+      return new Response(JSON.stringify({ error: "You do not have permission to manage school accounts" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const body = await req.json();
