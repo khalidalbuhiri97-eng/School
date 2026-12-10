@@ -115,7 +115,7 @@ export default function App() {
     let alive = true;
     const hydrate = async (userId: string) => {
       const { data, error } = await supabase.from('profiles')
-        .select('id,full_name,role,school_id,grade_level,academic_track,avatar_path,schools(name)')
+        .select('id,full_name,role,school_id,grade_level,academic_track,avatar_path,is_active,schools(name)')
         .eq('id', userId).single();
       if (!alive) return;
       if (error || !data || !data.is_active) {
