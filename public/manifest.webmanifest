@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "School - منصة التعليم",
+  "short_name": "School",
+  "description": "منصة تعليمية متكاملة لإدارة المدارس والمعلمين والطلاب.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
