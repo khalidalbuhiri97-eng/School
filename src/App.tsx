@@ -561,6 +561,7 @@ export default function App() {
         alert('تم إنشاء المادة والصف لكن تعذر إسناد المعلم: ' + assignmentError.message);
       }
     }
+    setCourses(items => [{ id: subject.id, courseName: newCourseName.trim(), grade: newCourseGrade, assignedTeacher: teachers.find(item => item.id === newCourseTeacher)?.name || 'لم يحدد بعد', status: 'active' }, ...items]);
     setNewCourseName('');
     setNewCourseTeacher('');
     setShowCreateCourseModal(false);
