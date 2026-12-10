@@ -131,6 +131,7 @@ Deno.serve(async (req: Request) => {
       const days = Math.max(1, Math.min(30, Number(body.expiresDays) || 7));
       const maxUses = Math.max(1, Math.min(500, Number(body.maxUses) || 1));
       if (!allowedRoles.has(role)) return json({ error: "فئة الدعوة غير مسموحة." }, 400);
+      if (manager.role !== "admin" && staffRoles.has(role)) return json({ error: "إصدار دعوات المناصب الإدارية العليا متاح لمدير المدرسة فقط." }, 403);
       if (role === "student" && !classId) return json({ error: "يجب تحديد فصل للطالب." }, 400);
       if (emailRestriction && !emailRestriction.includes("@")) return json({ error: "البريد المحدد غير صحيح." }, 400);
       if (classId) {
