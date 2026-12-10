@@ -104,6 +104,7 @@ export default function App() {
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState('teacher');
+  const [staffPermissions, setStaffPermissions] = useState({ manage_classes: false, manage_staff: false, manage_students: false, view_grades: true, approve_grades: false, manage_attendance: false, manage_announcements: false });
   const [staffBusy, setStaffBusy] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
@@ -292,7 +293,7 @@ export default function App() {
     setStaffBusy(true);
     try {
       const { data, error } = await supabase.functions.invoke('school-user-admin', {
-        body: { fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole, permissions: {} }
+        body: { fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole, permissions: staffPermissions }
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -1013,6 +1014,12 @@ export default function App() {
                   <select value={staffRole} onChange={e=>setStaffRole(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
                     <option value="vice_principal">وكيل المدرسة</option><option value="secretary">سكرتارية</option><option value="academic_supervisor">مشرف أكاديمي</option><option value="registrar">مسؤول شؤون الطلاب</option><option value="teacher">معلم</option><option value="student">طالب</option>
                   </select>
+                  {['vice_principal','secretary','academic_supervisor','registrar'].includes(staffRole) && <div className="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                    <div className="mb-3 text-sm font-black text-blue-900">الصلاحيات التي تفوضها لهذا المسؤول</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {([['manage_classes','إدارة الفصول والمقررات'],['manage_staff','إدارة حسابات الموظفين'],['manage_students','إدارة سجلات الطلاب'],['view_grades','الاطلاع على الدرجات'],['approve_grades','اعتماد النتائج'],['manage_attendance','إدارة الحضور والغياب'],['manage_announcements','إدارة الإعلانات']] as [keyof typeof staffPermissions,string][]).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={staffPermissions[key]} onChange={e=>setStaffPermissions(old=>({...old,[key]:e.target.checked}))}/>{label}</label>)}
+                    </div>
+                  </div>}
                   <button disabled={staffBusy} className="md:col-span-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{staffBusy ? 'جارٍ إنشاء الحساب...' : 'إنشاء الحساب وربطه بالمدرسة'}</button>
                 </form>
                 <div className="space-y-2">
