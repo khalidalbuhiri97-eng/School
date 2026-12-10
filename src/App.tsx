@@ -450,21 +450,9 @@ export default function App() {
             </button>
           </div>
 
+          {authNotice && <div className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
           {authMode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اختر الدور الوظيفي</label>
-                <select
-                  value={loginRole}
-                  onChange={(e) => setLoginRole(e.target.value as UserRole)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="student">طالب (عرض الدرجات، الاختبارات، الحصص)</option>
-                  <option value="teacher">معلم (إنشاء الواجبات، اختبارات AI، تقييم الطلاب)</option>
-                  <option value="admin">مدير المدرسة (إدارة المقررات، تعيين المعلمين، الإعلانات)</option>
-                  <option value="parent">ولي أمر (متابعة الأداء والتقارير)</option>
-                </select>
-              </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">البريد الإلكتروني أو اسم المستخدم</label>
                 <div className="relative">
@@ -517,17 +505,16 @@ export default function App() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">نوع الحساب</label>
-                <select
-                  value={registerRole}
-                  onChange={(e) => setRegisterRole(e.target.value as UserRole)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="student">طالب ثانوي</option>
-                  <option value="teacher">معلم</option>
-                  <option value="admin">مدير مدرسة</option>
-                  <option value="parent">ولي أمر</option>
-                </select>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اسم المدرسة</label>
+                <input type="text" required value={registerSchoolName} onChange={(e) => setRegisterSchoolName(e.target.value)} placeholder="اسم المدرسة الرسمي" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">عنوان المدرسة</label>
+                <input type="text" value={registerSchoolAddress} onChange={(e) => setRegisterSchoolAddress(e.target.value)} placeholder="المدينة / المنطقة" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">هاتف المدرسة</label>
+                <input type="tel" value={registerSchoolPhone} onChange={(e) => setRegisterSchoolPhone(e.target.value)} placeholder="اختياري" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">البريد الإلكتروني المدرسي</label>
