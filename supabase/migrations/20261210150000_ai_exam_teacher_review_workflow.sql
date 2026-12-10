@@ -91,6 +91,29 @@ using(school_id=public.current_school_id() and exists(select 1 from public.quiz_
  where a.id=attempt_id and (q.created_by=auth.uid() or public.current_app_role() in ('admin','vice_principal','academic_supervisor'))));
 revoke insert,update,delete on public.quiz_review_events from authenticated;
 
+-- Students must never read auto-correction details before teacher approval.
+drop policy if exists quiz_responses_read_scoped on public.quiz_responses;
+create policy quiz_responses_read_scoped on public.quiz_responses for select to authenticated
+using(exists(select 1 from public.quiz_attempts a join public.quizzes q on q.id=a.quiz_id
+ where a.id=attempt_id and a.school_id=public.current_school_id()
+ and (q.created_by=auth.uid() or public.current_app_role() in ('admin','vice_principal','academic_supervisor'))));
+create or replace function public.get_student_quiz_attempts()
+returns table(attempt_id uuid,quiz_id uuid,status text,review_status text,reviewed_score numeric,teacher_feedback text,submitted_at timestamptz,created_at timestamptz)
+language plpgsql security definer set search_path=public as $
+begin
+ if auth.uid() is null or public.current_app_role()<>'student' then raise exception 'Student authentication required'; end if;
+ return query select a.id,a.quiz_id,a.status,a.review_status,
+  case when a.review_status='approved' then a.reviewed_score else null end,
+  case when a.review_status='approved' then a.teacher_feedback else null end,
+  a.submitted_at,a.created_at
+ from public.quiz_attempts a where a.student_id=auth.uid() and a.school_id=public.current_school_id()
+ order by a.created_at desc;
+end; $;
+revoke all on function public.get_student_quiz_attempts() from public,anon;
+grant execute on function public.get_student_quiz_attempts() to authenticated;
+revoke select on public.quiz_attempts from authenticated;
+grant select(id) on public.quiz_attempts to authenticated;
+
 revoke update on public.quiz_attempts from authenticated;
 revoke all on function public.submit_quiz_attempt(uuid,jsonb) from public,anon,authenticated;
 revoke insert,update,delete on public.quiz_responses from authenticated;
