@@ -53,7 +53,7 @@ export default function SchoolOperations({user}:{user:{id:string;name:string;rol
   const canManage = ['admin','vice_principal','academic_supervisor','registrar','teacher'].includes(user.role);
   const canAdmin = ['admin','vice_principal','registrar'].includes(user.role);
   const load = async (sid:string) => {
-    const [c,s,st,t,a,g,sc,as,b] = await Promise.all([
+    const [c,s,st,t,a,g,sc,ass,b] = await Promise.all([
       supabase.from('classes').select('id,name,grade_level,section,academic_year,is_active').eq('school_id',sid).order('name'),
       supabase.from('subjects').select('id,name,code').eq('school_id',sid).order('name'),
       supabase.from('profiles').select('id,full_name,role,grade_level,is_active').eq('school_id',sid).eq('role','student').eq('is_active',true).order('full_name'),
@@ -64,9 +64,9 @@ export default function SchoolOperations({user}:{user:{id:string;name:string;rol
       supabase.from('assignments').select('id,title,due_at,is_published,class:classes(name),subject:subjects(name)').eq('school_id',sid).order('created_at',{ascending:false}),
       supabase.from('school_budget_entries').select('id,entry_type,category,description,amount,entry_date').eq('school_id',sid).order('entry_date',{ascending:false}).limit(100)
     ]);
-    for (const x of [c,s,st,t,a,g,sc,as,b]) if(x.error) throw x.error;
+    for (const x of [c,s,st,t,a,g,sc,ass,b]) if(x.error) throw x.error;
     setClasses(c.data||[]);setSubjects(s.data||[]);setStudents(st.data||[]);setTeachers(t.data||[]);
-    setAttendance(a.data||[]);setGrades(g.data||[]);setSchedules(sc.data||[]);setAssignments(as.data||[]);setBudget(b.data||[]);
+    setAttendance(a.data||[]);setGrades(g.data||[]);setSchedules(sc.data||[]);setAssignments(ass.data||[]);setBudget(b.data||[]);
   };
   useEffect(()=>{(async()=>{try{const p=await supabase.from('profiles').select('school_id').eq('id',user.id).single();if(p.error)throw p.error;if(!p.data.school_id)throw new Error('الحساب غير مرتبط بمدرسة.');setSchoolId(p.data.school_id);await load(p.data.school_id);}catch(e){setNotice(e instanceof Error?e.message:'تعذر تحميل بيانات المدرسة');}})();},[user.id]);
   const run = async (action:()=>Promise<any>, success:string) => {setBusy(true);setNotice('');try{const r=await action();if(r?.error)throw r.error;await load(schoolId);setNotice(success);}catch(e){setNotice(e instanceof Error?e.message:'تعذر تنفيذ العملية');}finally{setBusy(false);}};
