@@ -5,10 +5,10 @@ import {
   Plus, Search, LogOut, Sun, Moon, Database, ChevronLeft, 
   Download, Upload, Check, X, Eye, Send, Settings, User, 
   BarChart2, HelpCircle, Laptop, GraduationCap, Building2,
-  FileCheck, Sparkles, MessageSquare, Radio, HardDrive, ShieldCheck, Edit3, Play, Timer, UserCheck, Megaphone, Lock, Mail
+  FileCheck, Sparkles, MessageSquare, Radio, HardDrive, ShieldCheck, Edit3, Play, Timer, UserCheck, Megaphone, Lock, Mail, UserPlus
 } from 'lucide-react';
 
-type UserRole = 'admin' | 'teacher' | 'student';
+type UserRole = 'admin' | 'vice_admin' | 'secretary' | 'teacher' | 'student';
 
 interface UserProfile {
   id: string;
@@ -19,6 +19,14 @@ interface UserProfile {
   grade: string;
   track: string;
   avatar: string;
+}
+
+interface School {
+  id: string;
+  name: string;
+  city: string;
+  principal: string;
+  activeStudents: number;
 }
 
 interface Question {
@@ -59,23 +67,43 @@ interface ChatMessage {
 }
 
 export default function App() {
-  // Authentication state: if null, show Secure Login Screen (Roles come strictly from login, no manual editing!)
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     const saved = localStorage.getItem('sallou_auth_user');
     return saved ? JSON.parse(saved) : null;
   });
 
   const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginRole, setLoginRole] = useState<UserRole>('student');
+  const [loginRole, setLoginRole] = useState<UserRole>('admin');
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [showAiQuizModal, setShowAiQuizModal] = useState<boolean>(false);
   const [showPrincipalWordModal, setShowPrincipalWordModal] = useState<boolean>(false);
+  const [showCreateSchoolModal, setShowCreateSchoolModal] = useState<boolean>(false);
+  const [showGrantRoleModal, setShowGrantRoleModal] = useState<boolean>(false);
+
+  // Schools list managed by Admin
+  const [schools, setSchools] = useState<School[]>([
+    { id: 'sch-1', name: 'مدرسة الملك فهد الثانوية النموذجية', city: 'الرياض', principal: 'د. عبدالله الشمري', activeStudents: 450 },
+    { id: 'sch-2', name: 'مدرسة الامير سلطان الثانوية', city: 'جدة', principal: 'أ. خالد التميمي', activeStudents: 320 }
+  ]);
+
+  // New School form state
+  const [newSchoolName, setNewSchoolName] = useState('');
+  const [newSchoolCity, setNewSchoolCity] = useState('');
+
+  // Users list in the system for Admin to grant permissions
+  const [systemUsers, setSystemUsers] = useState<UserProfile[]>([
+    { id: 'u-1', name: 'د. عبدالله الشمري', role: 'admin', email: 'admin@sallou.edu.sa', schoolName: 'مدرسة الملك فهد الثانوية النموذجية', grade: 'الإدارة', track: 'إدارة', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150' },
+    { id: 'u-2', name: 'أ. فاطمة العمري', role: 'teacher', email: 'fatima@sallou.edu.sa', schoolName: 'مدرسة الملك فهد الثانوية النموذجية', grade: 'الثالث الثانوي', track: 'رياضيات', avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150' },
+    { id: 'u-3', name: 'سلطان الدوسري', role: 'student', email: 'sultan@sallou.edu.sa', schoolName: 'مدرسة الملك فهد الثانوية النموذجية', grade: 'الثالث الثانوي', track: 'عصري', avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150' }
+  ]);
+
+  const [targetUserForRole, setTargetUserForRole] = useState<UserProfile | null>(null);
+  const [selectedNewRole, setSelectedNewRole] = useState<UserRole>('teacher');
 
   const [principalWord, setPrincipalWord] = useState<string>(() => {
-    return localStorage.getItem('sallou_principal_word') || 'أبنائنا الطلاب وزميلاتي وزملائي المعلمين، نتمنى لكم فصلاً دراسياً متميزاً مليئاً بالجد والاجتهاد والالتزام بالاختبارات الإلكترونية.';
+    return localStorage.getItem('sallou_principal_word') || 'أبنائنا الطلاب وزميلاتي وزملائي المعلمين، نتمنى لكم فصلاً دراسياً متميزاً مليئاً بالجد والاجتهاد.';
   });
   const [tempPrincipalWord, setTempPrincipalWord] = useState(principalWord);
 
@@ -103,12 +131,6 @@ export default function App() {
           options: ['6x + 5', '3x + 5', '6x² + 5', '6x - 2'],
           correctIndex: 0,
           explanation: 'مشتقة 3x² هي 6x ومشتقة 5x هي 5 والثابت صفر.'
-        },
-        {
-          questionText: 'معدل التغير اللحظي للدالة يعبر هندسياً عن:',
-          options: ['مساحة المنحنى', 'ميل المماس للمنحنى عند نقطة', 'نقطة الانقلاب', 'المقطع الصادي'],
-          correctIndex: 1,
-          explanation: 'المشتقة الأولى تمثل هندسياً ميل المماس للمنحنى.'
         }
       ]
     }
@@ -125,7 +147,7 @@ export default function App() {
   ]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: '1', sender: 'أ. فاطمة العمري', role: 'معلم المادة', text: 'أهلاً بكم في نظام سُلو للاختبارات الذكية.', time: '10:00 ص' }
+    { id: '1', sender: 'أ. فاطمة العمري', role: 'معلم المادة', text: 'أهلاً بكم في نظام سُلو الذكي.', time: '10:00 ص' }
   ]);
   const [inputMessage, setInputMessage] = useState('');
 
@@ -161,13 +183,12 @@ export default function App() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    // Role is strictly assigned from login credentials/selection
     const newUser: UserProfile = {
       id: 'usr-' + Date.now(),
-      name: loginEmail ? loginEmail.split('@')[0] : (loginRole === 'admin' ? 'مدير النظام' : loginRole === 'teacher' ? 'المعلم المعتمد' : 'الطالب المسجل'),
+      name: loginEmail ? loginEmail.split('@')[0] : (loginRole === 'admin' ? 'د. عبدالله الشمري (مدير النظام)' : loginRole === 'teacher' ? 'أ. فاطمة العمري' : 'سلطان الدوسري'),
       role: loginRole,
       email: loginEmail || `${loginRole}@sallou.edu.sa`,
-      schoolName: 'مدرسة الملك فهد الثانوية النموذجية',
+      schoolName: schools[0].name,
       grade: 'الصف الثالث الثانوي',
       track: 'المسار العلمي الطبيعي',
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
@@ -180,9 +201,37 @@ export default function App() {
     localStorage.removeItem('sallou_auth_user');
   };
 
+  const handleCreateSchool = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSchoolName || !newSchoolCity) return;
+    const newSch: School = {
+      id: 'sch-' + Date.now(),
+      name: newSchoolName,
+      city: newSchoolCity,
+      principal: currentUser?.name || 'مدير المدرسة',
+      activeStudents: 0
+    };
+    setSchools([...schools, newSch]);
+    setNewSchoolName('');
+    setNewSchoolCity('');
+    setShowCreateSchoolModal(false);
+    alert('🏛️ تم إنشاء المدرسة بنجاح وأصبحت متاحة ضمن النظام!');
+  };
+
+  const handleGrantRole = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetUserForRole) return;
+    setSystemUsers(systemUsers.map(u => u.id === targetUserForRole.id ? { ...u, role: selectedNewRole } : u));
+    if (currentUser?.id === targetUserForRole.id) {
+      setCurrentUser({ ...currentUser, role: selectedNewRole });
+    }
+    setShowGrantRoleModal(false);
+    alert(`✅ تم تحديث صلاحيات المستخدم (${targetUserForRole.name}) إلى دور: ${selectedNewRole} بنجاح.`);
+  };
+
   const handleDownloadLesson = (lesson: Lesson) => {
     try {
-      const fileContent = `=== نظام سُلو التعليمي ===\nعنوان الدرس: ${lesson.title}\nالمادة: ${lesson.subject}\nالمعلم: ${lesson.teacher}\nحالة التحميل: متاح بدون إنترنت (Offline Cache)`;
+      const fileContent = `=== نظام سُلو التعليمي ===\nعنوان الدرس: ${lesson.title}\nالمادة: ${lesson.subject}\nالمعلم: ${lesson.teacher}\nحالة التحميل: متاح بدون إنترنت`;
       const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -192,12 +241,11 @@ export default function App() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-
       setLessons(lessons.map(l => l.id === lesson.id ? { ...l, downloaded: true } : l));
       alert('✅ تم تنزيل الدرس وحفظه في خزنقتك المحلية بنجاح!');
     } catch (err) {
-      console.error('Download failed:', err);
-      alert('⚠️ فشل التنزيل، يرجى التأكد من سماح المتصفح بتنزيل الملفات.');
+      console.error(err);
+      alert('⚠️ فشل التنزيل.');
     }
   };
 
@@ -222,7 +270,7 @@ export default function App() {
       if (data.success && data.quiz) {
         const newQuiz: Quiz = {
           id: Date.now().toString(),
-          quizTitle: data.quiz.quizTitle || aiTopic || 'اختبار مستخرج من ملف PDF',
+          quizTitle: data.quiz.quizTitle || aiTopic || 'اختبار PDF',
           subject: aiSubject,
           teacherName: currentUser?.name || 'المعلم',
           grade: currentUser?.grade || 'الثالث الثانوي',
@@ -235,11 +283,11 @@ export default function App() {
         setShowAiQuizModal(false);
         setAiTopic('');
         setAiSourceText('');
-        alert('✨ قام الذكاء الاصطناعي بقراءة الملف/النص وتوليد اختبار MCQ وتصحيحه تلقائياً بنجاح!');
+        alert('✨ تم توليد الاختبار وتصحيحه تلقائياً بنجاح!');
       }
     } catch (err) {
       console.error(err);
-      alert('حدث خطأ أثناء التوليد بالذكاء الاصطناعي.');
+      alert('حدث خطأ أثناء التوليد.');
     } finally {
       setIsGenerating(false);
     }
@@ -289,7 +337,7 @@ export default function App() {
     setInputMessage('');
   };
 
-  // IF NOT LOGGED IN: SHOW SECURE LOGIN GATE (Roles come strictly from login credentials)
+  // SECURE LOGIN GATE
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans selection:bg-indigo-500 selection:text-white" dir="rtl">
@@ -299,42 +347,39 @@ export default function App() {
               <Lock className="w-7 h-7" />
             </div>
             <h1 className="text-xl font-bold tracking-tight">تسجيل الدخول - نظام سُلو الذكي</h1>
-            <p className="text-xs text-slate-400">الصلاحيات والدرجات تُحدد تلقائياً بناءً على بيانات اعتماد الحساب.</p>
+            <p className="text-xs text-slate-400">الصلاحيات والمدارس تُدار حصرياً من قبل مدير النظام.</p>
           </div>
 
           <form onSubmit={handleLogin} className="flex flex-col gap-4 text-xs">
             <div>
-              <label className="text-slate-400 mb-1.5 block font-medium">اختر صفة الدخول والصلاحيات:</label>
+              <label className="text-slate-400 mb-1.5 block font-medium">اختر الدور الوظيفي:</label>
               <select 
                 value={loginRole} 
                 onChange={(e) => setLoginRole(e.target.value as UserRole)}
                 className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 font-bold text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
               >
-                <option value="student">🎓 طالب (حل الاختبارات بعداد زمني)</option>
-                <option value="teacher">👩‍🏫 معلم (توليد وتصحيح اختبارات PDF عبر الذكاء الاصطناعي)</option>
-                <option value="admin">🏛️ مدير المدرسة (نشر الإعلانات وإدارة الاعتمادات)</option>
+                <option value="admin">🏛️ مدير النظام / المدرسة (إنشاء مدارس وإعطاء الصلاحيات)</option>
+                <option value="teacher">👩‍🏫 معلم (توليد اختبارات PDF)</option>
+                <option value="student">🎓 طالب (حل الاختبارات)</option>
               </select>
             </div>
 
             <div>
-              <label className="text-slate-400 mb-1.5 block font-medium">البريد الإلكتروني / اسم المستخدم:</label>
+              <label className="text-slate-400 mb-1.5 block font-medium">البريد الإلكتروني:</label>
               <div className="relative flex items-center">
                 <Mail className="absolute right-3.5 w-4 h-4 text-slate-500" />
                 <input 
                   type="text" 
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder={loginRole === 'admin' ? 'admin@sallou.edu.sa' : loginRole === 'teacher' ? 'teacher@sallou.edu.sa' : 'student@sallou.edu.sa'}
+                  placeholder="name@sallou.edu.sa"
                   className="w-full bg-slate-800 rounded-2xl pr-10 pl-4 py-3.5 border border-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
 
-            <button 
-              type="submit" 
-              className="w-full mt-2 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2"
-            >
-              <span>دخول آمن إلى النظام</span>
+            <button type="submit" className="w-full mt-2 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
+              <span>دخول آمن</span>
               <ChevronLeft className="w-4 h-4" />
             </button>
           </form>
@@ -358,9 +403,9 @@ export default function App() {
               <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-semibold">{currentUser.schoolName}</span>
             </h1>
             <p className="text-[10px] text-slate-500 dark:text-slate-400">
-              {currentUser.role === 'admin' && '🏛️ مدير المدرسة (صلاحية النشر والإعتماد)'}
-              {currentUser.role === 'teacher' && '👩‍🏫 معلم (توليد اختبارات بالذكاء الاصطناعي وتصحيح تلقائي)'}
-              {currentUser.role === 'student' && '🎓 طالب (اختبارات MCQ بعداد زمني)'}
+              {currentUser.role === 'admin' && '🏛️ مدير المدرسة (صلاحية إنشاء المدارس وإعطاء الصلاحيات)'}
+              {currentUser.role === 'teacher' && '👩‍🏫 معلم'}
+              {currentUser.role === 'student' && '🎓 طالب'}
             </p>
           </div>
         </div>
@@ -369,7 +414,7 @@ export default function App() {
           <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
           </button>
-          <button onClick={handleLogout} className="flex items-center gap-1 bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-red-200 dark:border-red-800" title="تسجيل الخروج">
+          <button onClick={handleLogout} className="flex items-center gap-1 bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-red-200 dark:border-red-800" title="خروج">
             <LogOut className="w-3.5 h-3.5" />
             <span>خروج</span>
           </button>
@@ -395,8 +440,6 @@ export default function App() {
                       <span>{formatTime(totalSecondsLeft)}</span>
                     </div>
                   </div>
-
-                  <p className="text-xs text-slate-400">أجب عن جميع الأسئلة ثم اضغط تسليم الاختبار:</p>
 
                   <div className="flex flex-col gap-6">
                     {activeExam.questions.map((q, qIdx) => (
@@ -435,19 +478,6 @@ export default function App() {
                     {examScore}%
                   </div>
                   <h3 className="text-lg font-bold">تم التصحيح الفوري وإعلان النتيجة!</h3>
-                  <div className="w-full flex flex-col gap-2 max-h-56 overflow-y-auto text-right text-xs mt-2">
-                    {activeExam.questions.map((q, idx) => {
-                      const isCorrect = selectedAnswers[idx] === q.correctIndex;
-                      return (
-                        <div key={idx} className={`p-3 rounded-2xl border ${isCorrect ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
-                          <div className="font-bold mb-1">س {idx+1}: {q.questionText}</div>
-                          <div>إجابتك: {selectedAnswers[idx] >= 0 ? q.options[selectedAnswers[idx]] : 'لم تقم بالإجابة'}</div>
-                          {!isCorrect && <div className="text-emerald-400 mt-1">الإجابة الصحيحة: {q.options[q.correctIndex]}</div>}
-                          <div className="text-[10px] text-slate-400 mt-1">التوضيح: {q.explanation}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
                   <button onClick={() => setActiveExam(null)} className="w-full py-3 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow mt-3">العودة للرئيسية</button>
                 </div>
               )}
@@ -475,12 +505,54 @@ export default function App() {
               </div>
             </div>
 
+            {/* Admin Management Widget (Create School & Grant Permissions) */}
+            {currentUser.role === 'admin' && (
+              <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-indigo-600" />
+                    <span>لوحة تحكم المدير (إنشاء المدارس والصلاحيات)</span>
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button 
+                    onClick={() => setShowCreateSchoolModal(true)}
+                    className="p-3 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-600 dark:text-indigo-400 rounded-2xl text-xs font-bold flex flex-col items-center justify-center gap-1.5 border border-indigo-200 dark:border-indigo-800 transition-colors"
+                  >
+                    <Building2 className="w-5 h-5" />
+                    <span>إنشاء مدرسة جديدة</span>
+                  </button>
+                  <button 
+                    onClick={() => setShowGrantRoleModal(true)}
+                    className="p-3 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-bold flex flex-col items-center justify-center gap-1.5 border border-emerald-200 dark:border-emerald-800 transition-colors"
+                  >
+                    <UserPlus className="w-5 h-5" />
+                    <span>إعطاء الصلاحيات للأعضاء</span>
+                  </button>
+                </div>
+
+                {/* Schools list quick view */}
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
+                  <div className="text-[11px] font-bold text-slate-400 mb-2">المسجلة في النظام ({schools.length} مدارس):</div>
+                  <div className="flex flex-col gap-2">
+                    {schools.map(sch => (
+                      <div key={sch.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between text-xs">
+                        <span className="font-bold">{sch.name} ({sch.city})</span>
+                        <span className="text-[10px] text-slate-400">{sch.activeStudents} طالب</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Role Card */}
             <div className="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 rounded-3xl p-5 text-white shadow-xl relative overflow-hidden">
               <div className="absolute -left-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full blur-xl"></div>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs bg-white/20 px-2.5 py-1 rounded-full backdrop-blur-sm font-medium">
-                  {currentUser.role === 'admin' && 'مدير المدرسة'}
+                  {currentUser.role === 'admin' && 'مدير النظام'}
                   {currentUser.role === 'teacher' && 'المعلم'}
                   {currentUser.role === 'student' && 'الطالب'}
                 </span>
@@ -643,7 +715,7 @@ export default function App() {
               <h3 className="text-base font-bold">{currentUser.name}</h3>
               <p className="text-xs text-slate-500 mb-1">{currentUser.email}</p>
               <div className="text-xs font-semibold text-indigo-600 bg-indigo-50 dark:bg-indigo-950 px-3 py-1 rounded-full mb-4">
-                الدور: {currentUser.role === 'admin' ? 'مدير المدرسة' : currentUser.role === 'teacher' ? 'معلم' : 'طالب'} (مؤمن من تسجيل الدخول)
+                الدور: {currentUser.role === 'admin' ? 'مدير النظام' : currentUser.role === 'teacher' ? 'معلم' : 'طالب'}
               </div>
               <button onClick={handleLogout} className="px-4 py-2 bg-red-600 text-white rounded-2xl text-xs font-semibold flex items-center gap-2 shadow-md">
                 <LogOut className="w-3.5 h-3.5" />
@@ -678,6 +750,68 @@ export default function App() {
           <span className="text-[10px]">حسابي</span>
         </button>
       </nav>
+
+      {/* CREATE SCHOOL MODAL (Admin Only) */}
+      {showCreateSchoolModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-700 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+              <h3 className="text-sm font-bold">إنشاء مدرسة جديدة في نظام سُلو</h3>
+              <button onClick={() => setShowCreateSchoolModal(false)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleCreateSchool} className="flex flex-col gap-3 text-xs">
+              <div>
+                <label className="text-slate-400 mb-1 block">اسم المدرسة:</label>
+                <input type="text" required value={newSchoolName} onChange={(e) => setNewSchoolName(e.target.value)} placeholder="مثال: ثانوية النخبة الأهلية" className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 border border-slate-700" />
+              </div>
+              <div>
+                <label className="text-slate-400 mb-1 block">المدينة / المنطقة:</label>
+                <input type="text" required value={newSchoolCity} onChange={(e) => setNewSchoolCity(e.target.value)} placeholder="مثال: الدمام" className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 border border-slate-700" />
+              </div>
+              <div className="flex justify-end pt-2">
+                <button type="submit" className="px-5 py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow">إضافة المدرسة ونشرها</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* GRANT PERMISSIONS MODAL (Admin Only) */}
+      {showGrantRoleModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-700 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+              <h3 className="text-sm font-bold">إعطاء الصلاحيات والأدوار للأعضاء</h3>
+              <button onClick={() => setShowGrantRoleModal(false)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleGrantRole} className="flex flex-col gap-3 text-xs">
+              <div>
+                <label className="text-slate-400 mb-1 block">اختر العضو:</label>
+                <select 
+                  onChange={(e) => setTargetUserForRole(systemUsers.find(u => u.id === e.target.value) || null)}
+                  className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 border border-slate-700"
+                >
+                  <option value="">-- اختر مستخدماً --</option>
+                  {systemUsers.map(u => (
+                    <option key={u.id} value={u.id}>{u.name} ({u.email}) - الدور الحالي: {u.role}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-slate-400 mb-1 block">الصلاحية / الدور الجديد:</label>
+                <select value={selectedNewRole} onChange={(e) => setSelectedNewRole(e.target.value as UserRole)} className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 border border-slate-700 font-bold text-indigo-500">
+                  <option value="admin">🏛️ مدير نظام / مدرسة</option>
+                  <option value="teacher">👩‍🏫 معلم</option>
+                  <option value="student">🎓 طالب</option>
+                </select>
+              </div>
+              <div className="flex justify-end pt-2">
+                <button type="submit" disabled={!targetUserForRole} className="px-5 py-2.5 bg-emerald-600 text-white rounded-2xl text-xs font-bold shadow">حفظ ومنح الصلاحية</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* PRINCIPAL WORD EDIT MODAL */}
       {showPrincipalWordModal && (
