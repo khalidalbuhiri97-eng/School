@@ -93,6 +93,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
 
   const saveDraft=async(publish:boolean)=>{
     if(!draft||!schoolId)return;
+    if(!classId||!subjectId){setNotice('اختر الفصل والمقرر قبل حفظ الاختبار حتى يصل إلى طلابه فقط.');return;}
     setBusy(true);setNotice('');
     try{
       if(draft.questions.some(q=>!q.questionText.trim()||q.options.length!==4||q.options.some(o=>!o.trim())||q.correctIndex<0||q.correctIndex>3)) throw new Error('راجع الأسئلة: يجب أن يحتوي كل سؤال على أربعة خيارات وإجابة صحيحة واحدة.');
@@ -176,9 +177,9 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     {tab==='create'&&<div className={panel}>
       <div className="mb-4 flex items-center gap-2"><Sparkles className="h-5 w-5 text-indigo-600"/><h3 className="font-black">إنشاء اختبار بمساعدة الذكاء الاصطناعي</h3></div>
       <form onSubmit={generate} className="grid gap-4 md:grid-cols-2">
-        <label className="text-sm font-bold">عنوان الدرس أو الموضوع<input className={field+' mt-1'} required value={topic} onChange={e=>setTopic(e.target.value)} placeholder="مثال: قوانين نيوتن للحركة"/></label>
-        <label className="text-sm font-bold">المقرر<select className={field+' mt-1'} value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">اختر المقرر (اختياري)</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="text-sm font-bold">الفصل<select className={field+' mt-1'} value={classId} onChange={e=>setClassId(e.target.value)}><option value="">اختر الفصل (اختياري)</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name} - {c.grade_level}</option>)}</select></label>
+        <label className="text-sm font-bold">عنوان الدرس أو الموضوع<input className={field+' mt-1'} value={topic} onChange={e=>setTopic(e.target.value)} placeholder="مثال: قوانين نيوتن للحركة"/></label>
+        <label className="text-sm font-bold">المقرر<select className={field+' mt-1'} value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">اختر المقرر</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="text-sm font-bold">الفصل<select className={field+' mt-1'} value={classId} onChange={e=>setClassId(e.target.value)}><option value="">اختر الفصل</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name} - {c.grade_level}</option>)}</select></label>
         <label className="text-sm font-bold">مستوى الصعوبة<select className={field+' mt-1'} value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option>سهل</option><option>متوسط</option><option>متقدم</option></select></label>
         <label className="text-sm font-bold">عدد الأسئلة<input type="number" min={1} max={50} className={field+' mt-1'} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
         <label className="text-sm font-bold">مدة الاختبار بالدقائق<input type="number" min={1} max={300} className={field+' mt-1'} value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
@@ -235,11 +236,14 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
   const load=useCallback(async()=>{
     const {data:profile}=await supabase.from('profiles').select('school_id').eq('id',user.id).single();
     if(!profile?.school_id)return;setSchoolId(profile.school_id);
+    const {data:enrollments}=await supabase.from('class_enrollments').select('class_id').eq('school_id',profile.school_id).eq('student_id',user.id);
+    const classIds=(enrollments||[]).map((e:any)=>e.class_id);
     const [q,a]=await Promise.all([
-      supabase.from('quizzes').select('id,title,difficulty,duration_minutes,question_count,available_from,available_until').eq('school_id',profile.school_id).eq('status','published').order('created_at',{ascending:false}),
+      classIds.length ? supabase.from('quizzes').select('id,title,difficulty,duration_minutes,question_count,available_from,available_until,class_id').eq('school_id',profile.school_id).eq('status','published').in('class_id',classIds).order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null}),
       supabase.from('quiz_attempts').select('id,quiz_id,status,score,auto_score,review_status,reviewed_score,teacher_feedback,submitted_at').eq('student_id',user.id).order('created_at',{ascending:false})
     ]);
-    setQuizzes(q.data||[]);setAttempts(a.data||[]);
+    const now=Date.now();
+    setQuizzes((q.data||[]).filter((x:any)=>(!x.available_from||new Date(x.available_from).getTime()<=now)&&(!x.available_until||new Date(x.available_until).getTime()>=now)));setAttempts(a.data||[]);
   },[user.id]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{if(!active||remaining<=0)return;const timer=window.setInterval(()=>setRemaining(v=>Math.max(0,v-1)),1000);return()=>window.clearInterval(timer);},[active,remaining]);
