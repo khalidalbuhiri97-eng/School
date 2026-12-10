@@ -220,3 +220,13 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.search_school_directory(text) from public,anon;
 grant execute on function public.search_school_directory(text) to authenticated;
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('school-logos','school-logos',true,5242880,array['image/png','image/jpeg','image/webp','image/svg+xml'])
+on conflict(id) do update set public=true,file_size_limit=5242880,allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists school_logo_upload on storage.objects;
+create policy school_logo_upload on storage.objects for insert to authenticated with check(bucket_id='school-logos' and (storage.foldername(name))[1]=(public.current_school_id())::text and (public.current_app_role()='admin' or public.has_school_permission('manage_school_profile')));
+drop policy if exists school_logo_update on storage.objects;
+create policy school_logo_update on storage.objects for update to authenticated using(bucket_id='school-logos' and (storage.foldername(name))[1]=(public.current_school_id())::text and (public.current_app_role()='admin' or public.has_school_permission('manage_school_profile'))) with check(bucket_id='school-logos' and (storage.foldername(name))[1]=(public.current_school_id())::text and (public.current_app_role()='admin' or public.has_school_permission('manage_school_profile')));
+drop policy if exists school_logo_delete on storage.objects;
+create policy school_logo_delete on storage.objects for delete to authenticated using(bucket_id='school-logos' and (storage.foldername(name))[1]=(public.current_school_id())::text and (public.current_app_role()='admin' or public.has_school_permission('manage_school_profile')));
