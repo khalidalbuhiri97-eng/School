@@ -166,7 +166,7 @@ export function StaffAccessManager({user}:{user:User}) {
  const [notice,setNotice]=useState('');
  const load=async()=>{
   const {data:g}=await supabase.from('school_staff_permissions').select('user_id,permissions');
-  const {data:people,error}=await supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').neq('role','admin').order('full_name');
+  const {data:people,error}=await supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').in('role',['teacher','vice_principal','secretary','academic_supervisor','registrar']).order('full_name');
   if(error){setNotice(error.message);return}
   setMembers(people||[]);
   const map:Record<string,Record<string,boolean>>={};
