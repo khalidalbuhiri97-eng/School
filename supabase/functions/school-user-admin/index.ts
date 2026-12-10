@@ -151,6 +151,26 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, token, invitation }, 201);
     }
 
+    if (action === "list_invitations") {
+      const { data: rows, error } = await admin.from("school_invitations")
+        .select("id,role,class_id,created_at,expires_at,max_uses,uses_count,revoked_at,email_restriction")
+        .eq("school_id", manager.school_id).order("created_at", { ascending: false }).limit(30);
+      if (error) throw error;
+      return json({ invitations: rows || [] });
+    }
+
+    if (action === "revoke_invitation") {
+      const invitationId = String(body.invitationId || "");
+      if (!invitationId) return json({ error: "حدد الدعوة المراد إلغاؤها." }, 400);
+      const { data: row, error: revokeError } = await admin.from("school_invitations")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("id", invitationId).eq("school_id", manager.school_id).is("revoked_at", null)
+        .select("id").maybeSingle();
+      if (revokeError) throw revokeError;
+      if (!row) return json({ error: "الدعوة غير موجودة أو ملغاة مسبقاً." }, 404);
+      return json({ success: true });
+    }
+
     if (action === "set_status") {
       const targetId = String(body.userId || "");
       const suspended = body.suspended === true;
