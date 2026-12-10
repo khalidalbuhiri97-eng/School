@@ -130,3 +130,48 @@ export function SchoolBrandingSettings({user}:{user:User}) {
   {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}<button disabled={busy||user.role!=='admin'} onClick={save} className={primary}>{busy?'جارٍ الحفظ...':'حفظ إعدادات المدرسة'}</button>
  </section>;
 }
+
+const delegatedOptions: [string,string][] = [
+ ['manage_classes','إدارة الفصول والمقررات'],['manage_staff','إدارة الحسابات والدعوات'],
+ ['manage_students','إدارة سجلات الطلاب'],['view_students','عرض بيانات الطلاب'],
+ ['view_grades','عرض الدرجات'],['approve_grades','مراجعة واعتماد الدرجات'],
+ ['view_attendance','عرض سجل الحضور'],['manage_attendance','تسجيل وتعديل الحضور'],
+ ['manage_lessons','إدارة المحاضرات والروابط'],['manage_announcements','إدارة الإعلانات'],
+ ['manage_messages','إدارة المراسلات'],['manage_notifications','إرسال الإشعارات'],
+ ['manage_school_profile','تعديل إعدادات المدرسة']
+];
+export function StaffAccessManager({user}:{user:User}) {
+ const [members,setMembers]=useState<any[]>([]);
+ const [grants,setGrants]=useState<Record<string,Record<string,boolean>>>({});
+ const [busy,setBusy]=useState('');
+ const [notice,setNotice]=useState('');
+ const load=async()=>{
+  const [p,g]=await Promise.all([
+   supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').eq('role','admin').neq('id',user.id).limit(0),
+   supabase.from('school_staff_permissions').select('user_id,permissions')
+  ]);
+  const {data:people,error}=await supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').neq('role','admin').order('full_name');
+  if(error){setNotice(error.message);return}
+  setMembers(people||[]);
+  const map:Record<string,Record<string,boolean>>={};
+  (g.data||[]).forEach((x:any)=>map[x.user_id]=x.permissions||{});
+  setGrants(map);
+ };
+ useEffect(()=>{load()},[user.id]);
+ const save=async(id:string)=>{
+  setBusy(id);setNotice('');
+  const {data,error}=await supabase.functions.invoke('school-user-admin',{body:{action:'set_permissions',userId:id,permissions:grants[id]||{}}});
+  if(error||data?.error)setNotice(data?.error||error?.message||'تعذر حفظ الصلاحيات.');
+  else setNotice('تم حفظ صلاحيات الحساب.');
+  setBusy('');
+ };
+ return <section dir="rtl" className="space-y-4 rounded-2xl border bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+  <div><h3 className="text-xl font-black">تفويض المهام والتحكم في الحسابات</h3><p className="mt-1 text-sm text-slate-500">حدد بدقة ما يمكن لكل موظف أو وكيل تنفيذه. لا تمنح هذه الإعدادات صلاحية مدير المدرسة.</p></div>
+  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}
+  {members.map(m=><article key={m.id} className="rounded-2xl border p-4 dark:border-slate-700">
+   <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="font-black">{m.full_name}</div><div className="text-xs text-slate-500">{m.role} · {m.is_active&&!m.is_suspended?'نشط':'موقوف'}</div></div><button disabled={busy===m.id} onClick={()=>save(m.id)} className={primary}>{busy===m.id?'حفظ...':'حفظ الصلاحيات'}</button></div>
+   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{delegatedOptions.map(([key,label])=><label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs dark:bg-slate-900"><input type="checkbox" checked={!!grants[m.id]?.[key]} onChange={e=>setGrants(p=>({...p,[m.id]:{...(p[m.id]||{}),[key]:e.target.checked}}))}/>{label}</label>)}</div>
+  </article>)}
+  {!members.length&&<p className="text-sm text-slate-400">لا توجد حسابات موظفين لتفويضها.</p>}
+ </section>;
+}
