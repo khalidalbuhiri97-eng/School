@@ -81,12 +81,12 @@ Deno.serve(async (req: Request) => {
           gradeLevel = gradeLevel || cls.grade_level;
           academicYear = cls.academic_year;
         }
-        const { error: profileError } = await admin.from("profiles").insert({
+        const { error: profileError } = await admin.from("profiles").upsert({
           id: newUserId, school_id: found.school_id, full_name: fullName, role: found.role,
           phone: phone || null, grade_level: found.role === "student" ? gradeLevel : null,
           academic_track: found.role === "student" ? (String(body.academicTrack || found.academic_track || "").trim() || null) : null,
           is_active: true, is_suspended: false
-        });
+        }, { onConflict: "id" });
         if (profileError) throw profileError;
         if (found.role === "student" && found.class_id) {
           const { error: enrollmentError } = await admin.from("class_enrollments").insert({
@@ -96,10 +96,10 @@ Deno.serve(async (req: Request) => {
           if (enrollmentError) throw enrollmentError;
         }
         if (staffRoles.has(found.role)) {
-          const { error: permissionError } = await admin.from("school_staff_permissions").insert({
+          const { error: permissionError } = await admin.from("school_staff_permissions").upsert({
             school_id: found.school_id, user_id: newUserId, granted_by: found.created_by,
-            permissions: found.permissions || {}
-          });
+            permissions: found.permissions || {}, updated_at: new Date().toISOString()
+          }, { onConflict: "school_id,user_id" });
           if (permissionError) throw permissionError;
         }
         return json({ success: true, role: found.role, schoolName: school.name }, 201);
