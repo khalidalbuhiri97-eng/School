@@ -70,6 +70,27 @@ drop policy if exists quiz_review_events_insert_system on public.quiz_review_eve
 create policy quiz_review_events_insert_system on public.quiz_review_events for insert to authenticated
 with check(school_id=public.current_school_id() and actor_id=auth.uid() and public.current_app_role() in ('admin','vice_principal','teacher','academic_supervisor'));
 
+-- Remove permissive legacy policies; permissive RLS policies are OR-combined.
+drop policy if exists answer_keys_staff_only on public.quiz_answer_keys;
+drop policy if exists questions_read_school on public.quiz_questions;
+drop policy if exists questions_staff_manage on public.quiz_questions;
+drop policy if exists responses_read_own_or_staff on public.quiz_responses;
+drop policy if exists responses_insert_own on public.quiz_responses;
+drop policy if exists quiz_responses_student_insert on public.quiz_responses;
+drop policy if exists attempts_read_own_or_staff on public.quiz_attempts;
+drop policy if exists quizzes_staff_update on public.quizzes;
+create policy quizzes_staff_update_scoped on public.quizzes for update to authenticated
+using(school_id=public.current_school_id() and ((created_by=auth.uid() and public.current_app_role()='teacher') or public.current_app_role() in ('admin','vice_principal')))
+with check(school_id=public.current_school_id() and ((created_by=auth.uid() and public.current_app_role()='teacher') or public.current_app_role() in ('admin','vice_principal')));
+create policy attempts_read_own_or_scoped_staff on public.quiz_attempts for select to authenticated
+using(student_id=auth.uid() or exists(select 1 from public.quizzes q where q.id=quiz_id and q.school_id=public.current_school_id()
+ and (q.created_by=auth.uid() or public.current_app_role() in ('admin','vice_principal','academic_supervisor'))));
+drop policy if exists quiz_review_events_read_staff on public.quiz_review_events;
+create policy quiz_review_events_read_staff on public.quiz_review_events for select to authenticated
+using(school_id=public.current_school_id() and exists(select 1 from public.quiz_attempts a join public.quizzes q on q.id=a.quiz_id
+ where a.id=attempt_id and (q.created_by=auth.uid() or public.current_app_role() in ('admin','vice_principal','academic_supervisor'))));
+revoke insert,update,delete on public.quiz_review_events from authenticated;
+
 revoke update on public.quiz_attempts from authenticated;
 revoke all on function public.submit_quiz_attempt(uuid,jsonb) from public,anon,authenticated;
 revoke insert,update,delete on public.quiz_responses from authenticated;
