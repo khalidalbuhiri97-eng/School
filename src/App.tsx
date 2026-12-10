@@ -853,109 +853,16 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 3: QUIZZES & AI GENERATOR */}
+        {/* TAB 3: PERSISTENT EXAM WORKFLOWS */}
         {activeTab === 'quizzes' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-black">الاختبارات الذكية والتقييم الآلي بالذكاء الاصطناعي</h2>
-                <p className="text-xs text-slate-500">توليد اختبارات من ملفات PDF أو موضوعات دراسية مع تصحيح فوري وتوقيت زمني</p>
-              </div>
-              {false && (
-                <button
-                  onClick={() => setShowAiQuizModal(true)}
-                  className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  توليد اختبار بالذكاء الاصطناعي (AI)
-                </button>
-              )}
-            </div>
-
             {(currentUser.role === 'teacher' || currentUser.role === 'admin') ? (
               <TeacherExamStudio user={currentUser} />
-            ) : (
+            ) : currentUser.role === 'student' ? (
               <StudentExamPortal user={currentUser} />
-            )}
-            {activeExam !== null ? (
-              <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xl max-w-3xl mx-auto">
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-4 mb-6">
-                  <div>
-                    <h3 className="font-black text-lg text-indigo-600">{activeExam.quizTitle}</h3>
-                    <p className="text-xs text-slate-500">{activeExam.subject} • {activeExam.teacherName}</p>
-                  </div>
-                  <div className="flex items-center gap-2 bg-rose-50 dark:bg-rose-900/30 text-rose-600 px-4 py-2 rounded-xl text-sm font-black">
-                    <Timer className="w-5 h-5 animate-pulse" />
-                    {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}
-                  </div>
-                </div>
-
-                {!examSubmitted ? (
-                  <div className="space-y-6">
-                    {activeExam.questions.map((q, qIdx) => (
-                      <div key={qIdx} className="p-4 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
-                        <div className="font-bold text-sm">
-                          {qIdx + 1}. {q.questionText}
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                          {q.options.map((opt, optIdx) => (
-                            <button
-                              key={optIdx}
-                              onClick={() => setExamAnswers({ ...examAnswers, [qIdx]: optIdx })}
-                              className={`p-3 rounded-xl text-right text-xs font-bold border transition ${examAnswers[qIdx] === optIdx ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-100'}`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                    <button
-                      onClick={submitExam}
-                      className="w-full py-3 bg-emerald-600 text-white rounded-xl text-sm font-bold shadow hover:bg-emerald-700 transition"
-                    >
-                      تسليم الاختبار وعرض النتيجة الفورية
-                    </button>
-                  </div>
-                ) : (
-                  <div className="text-center space-y-4 py-8">
-                    <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl font-black">
-                      {examScore}%
-                    </div>
-                    <h4 className="text-xl font-black">تم تصحيح الاختبار بنجاح!</h4>
-                    <p className="text-xs text-slate-500">تم تسجيل الدرجة في سجل الأداء الأكاديمي الخاص بك.</p>
-                    <button
-                      onClick={() => setActiveExam(null)}
-                      className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow"
-                    >
-                      العودة لقائمة الاختبارات
-                    </button>
-                  </div>
-                )}
-              </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {quizzes.map((quiz) => (
-                  <div key={quiz.id} className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-300 px-3 py-1 rounded-full text-xs font-bold">
-                          {quiz.difficulty}
-                        </span>
-                        <span className="text-xs text-slate-400">{quiz.durationMinutes} دقائق</span>
-                      </div>
-                      <h3 className="font-bold text-base mb-1">{quiz.quizTitle}</h3>
-                      <p className="text-xs text-slate-500 mb-4">{quiz.subject} • إعداد: {quiz.teacherName}</p>
-                    </div>
-                    <button
-                      onClick={() => startQuizExam(quiz)}
-                      className="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow hover:bg-indigo-700 transition flex items-center justify-center gap-1.5"
-                    >
-                      <Play className="w-4 h-4" />
-                      بدء الاختبار الآن
-                    </button>
-                  </div>
-                ))}
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800">
+                بوابة الاختبارات متاحة للطلاب، ومركز إعداد الاختبارات ومراجعتها متاح للمعلمين والإدارة المخولة.
               </div>
             )}
           </div>
