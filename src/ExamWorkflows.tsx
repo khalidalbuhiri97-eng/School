@@ -14,6 +14,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   const [schoolId, setSchoolId] = useState('');
   const [subjects, setSubjects] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
+  const [teacherAssignments, setTeacherAssignments] = useState<any[]>([]);
   const [subjectId, setSubjectId] = useState('');
   const [classId, setClassId] = useState('');
   const [topic, setTopic] = useState('');
@@ -46,6 +47,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       quizQuery,
       user.role==='teacher' ? supabase.from('teacher_assignments').select('class_id,subject_id').eq('school_id',profile.school_id).eq('teacher_id',user.id) : Promise.resolve({data:[],error:null})
     ]);
+    setTeacherAssignments(assignments.data||[]);
     setSubjects(user.role==='teacher'?(s.data||[]).filter((x:any)=>(assignments.data||[]).some((a:any)=>a.subject_id===x.id)):(s.data||[]));
     setClasses(user.role==='teacher'?(c.data||[]).filter((x:any)=>(assignments.data||[]).some((a:any)=>a.class_id===x.id)):(c.data||[]));
     setQuizzes(q.data || []);
@@ -219,8 +221,8 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-indigo-600"/><h3 className="font-black">إنشاء اختبار بمساعدة الذكاء الاصطناعي</h3></div><button type="button" onClick={startManualDraft} className="rounded-xl border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">إنشاء اختبار يدوي</button></div>
       <form onSubmit={generate} className="grid gap-4 md:grid-cols-2">
         <label className="text-sm font-bold">عنوان الدرس أو الموضوع<input className={field+' mt-1'} value={topic} onChange={e=>setTopic(e.target.value)} placeholder="مثال: قوانين نيوتن للحركة"/></label>
-        <label className="text-sm font-bold">المقرر<select className={field+' mt-1'} value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">اختر المقرر</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="text-sm font-bold">الفصل<select className={field+' mt-1'} value={classId} onChange={e=>setClassId(e.target.value)}><option value="">اختر الفصل</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name} - {c.grade_level}</option>)}</select></label>
+        <label className="text-sm font-bold">المقرر<select className={field+' mt-1'} value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">اختر المقرر</option>{subjects.filter(s=>user.role!=='teacher'||!classId||teacherAssignments.some(a=>a.class_id===classId&&a.subject_id===s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="text-sm font-bold">الفصل<select className={field+' mt-1'} value={classId} onChange={e=>{setClassId(e.target.value);if(user.role==='teacher')setSubjectId('');}}><option value="">اختر الفصل</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name} - {c.grade_level}</option>)}</select></label>
         <label className="text-sm font-bold">مستوى الصعوبة<select className={field+' mt-1'} value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option>سهل</option><option>متوسط</option><option>متقدم</option></select></label>
         <label className="text-sm font-bold">عدد الأسئلة<input type="number" min={1} max={50} className={field+' mt-1'} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
         <label className="text-sm font-bold">مدة الاختبار بالدقائق<input type="number" min={1} max={300} className={field+' mt-1'} value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
