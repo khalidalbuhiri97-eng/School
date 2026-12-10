@@ -164,3 +164,15 @@ begin
 end;$$;
 revoke all on function public.update_school_profile(text,text,text,text,text) from public;
 grant execute on function public.update_school_profile(text,text,text,text,text) to authenticated;
+
+create or replace function public.update_own_profile(p_full_name text,p_phone text default null,p_avatar_path text default null,p_grade_level text default null,p_academic_track text default null)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'يجب تسجيل الدخول';end if;
+ if length(trim(coalesce(p_full_name,'')))<3 then raise exception 'الاسم يجب أن يتكون من ثلاثة أحرف على الأقل';end if;
+ update public.profiles set full_name=trim(p_full_name),phone=nullif(trim(p_phone),''),avatar_path=nullif(trim(p_avatar_path),''),
+ grade_level=case when role='student' then nullif(trim(p_grade_level),'') else grade_level end,
+ academic_track=case when role='student' then nullif(trim(p_academic_track),'') else academic_track end,updated_at=now() where id=auth.uid();
+end;$$;
+revoke all on function public.update_own_profile(text,text,text,text,text) from public;
+grant execute on function public.update_own_profile(text,text,text,text,text) to authenticated;
