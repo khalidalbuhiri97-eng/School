@@ -522,147 +522,76 @@ export default function App() {
   if (!currentUser) {
     if (invitationToken) return <InvitationFlow token={invitationToken} />;
     return (
-      <div className={`app-auth-shell min-h-screen ${darkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-gradient-to-br from-indigo-50 via-slate-50 to-blue-50 text-slate-800'} flex items-center justify-center p-4 font-sans`} dir="rtl">
-        <div className="fixed top-0 inset-x-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur dark:border-slate-700 dark:bg-slate-800/90">
-          <span className="font-black text-indigo-700 dark:text-indigo-300">{platformName}</span>
-          <button type="button" onClick={() => { setAuthMode('login'); document.getElementById('login-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm">تسجيل الدخول</button>
-        </div>
-        <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700 p-8">
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-white shadow-lg mb-4">
-              <GraduationCap className="w-9 h-9" />
+      <main className="school-auth-page" dir="rtl">
+        <div className="auth-orb auth-orb-one" />
+        <div className="auth-orb auth-orb-two" />
+        <div className="auth-cube auth-cube-one"><span /></div>
+        <div className="auth-cube auth-cube-two"><span /></div>
+        <div className="auth-cube auth-cube-three"><span /></div>
+        <div className="auth-content">
+          <header className="auth-brand">
+            <div className="school-brand-mark" aria-label="شعار منصة S">
+              <svg viewBox="0 0 120 120" role="img" aria-hidden="true">
+                <defs>
+                  <linearGradient id="sMark" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ec42ff"/><stop offset=".48" stopColor="#315bff"/><stop offset="1" stopColor="#00e6ff"/></linearGradient>
+                  <linearGradient id="bookMark" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2d8cff"/><stop offset="1" stopColor="#05d9ff"/></linearGradient>
+                  <filter id="sGlow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                </defs>
+                <path d="M17 28 60 8l43 20-43 21z" fill="url(#bookMark)" stroke="#9af7ff" strokeWidth="2"/>
+                <path d="M17 28v47l43 25V51z" fill="#713cff" stroke="#b9a0ff" strokeWidth="2"/>
+                <path d="M103 28v47L60 100V51z" fill="#087dff" stroke="#77eaff" strokeWidth="2"/>
+                <path d="M39 39c0-11 10-18 24-18 10 0 18 3 24 8l-8 12c-5-4-10-6-16-6-5 0-8 2-8 5 0 4 6 5 15 8 13 4 21 10 21 21 0 13-11 21-27 21-12 0-23-4-31-11l9-12c7 6 14 9 22 9 6 0 9-2 9-6 0-4-4-6-14-9-13-4-20-9-20-22z" fill="url(#sMark)" stroke="#e4fbff" strokeWidth="2" filter="url(#sGlow)" transform="translate(0 5)"/>
+              </svg>
             </div>
-            <h1 className="text-2xl font-black bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">{platformName}</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">منصة تعليمية متكاملة لإدارة المقررات، الاختبارات الذكية، وحسابات الطلاب</p>
-            {platformBanner && <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs leading-6 text-indigo-800">{platformBanner}</div>}
-          </div>
+            <h1>{platformName || 'School'}</h1>
+            <p>منصتك التعليمية الذكية للتعلّم والإدارة والتواصل</p>
+          </header>
 
-          <div className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs leading-6 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
-            تسجيل الدخول مخصص للحسابات المعتمدة. الطلاب والمعلمون والموظفون ينضمون عبر رابط دعوة من المدير. تأسيس المدارس وتعيين المديرين يتم حصرياً من الإدارة المركزية للمنصة.
-          </div>
+          <section className="auth-glass-card">
+            <div className="auth-card-heading">
+              <span className="auth-eyebrow">مرحباً بعودتك</span>
+              <h2>{loginOtpSent ? 'تحقق من بريدك' : 'سجّل الدخول إلى حسابك'}</h2>
+              <p>{loginOtpSent ? 'أدخل رمز التحقق الذي أرسلناه لإكمال الدخول' : 'كل أدوات مدرستك وتعليمك في مكان واحد'}</p>
+            </div>
 
-          {authNotice && <div className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
-          {authMode === 'login' ? (
+            {platformBanner && <div className="auth-announcement">{platformBanner}</div>}
+            {authNotice && <div className="auth-message" role="status">{authNotice}</div>}
+
             {loginOtpSent ? (
-              <form id="login-form" onSubmit={verifyPasswordlessAdminOtp} className="space-y-4">
-                <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">تم إرسال رمز تحقق إلى {PASSWORDLESS_ADMIN_EMAIL}. لا تشارك الرمز مع أي شخص.</div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">رمز التحقق المرسل إلى البريد</label>
-                <input type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} value={loginOtp} onChange={(e) => setLoginOtp(e.target.value)} placeholder="أدخل رمز البريد" className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-center tracking-[0.3em] text-lg" />
-                <button type="submit" className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl">تحقق وادخل إلى المنصة</button>
-                <button type="button" onClick={() => { setLoginOtpSent(false); setLoginOtp(''); setAuthNotice(''); }} className="w-full py-2 text-sm text-slate-500">العودة</button>
+              <form id="login-form" onSubmit={verifyPasswordlessAdminOtp} className="auth-form">
+                <label htmlFor="login-otp">رمز التحقق</label>
+                <div className="auth-input-wrap">
+                  <Mail aria-hidden="true" />
+                  <input id="login-otp" type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} value={loginOtp} onChange={(e) => setLoginOtp(e.target.value)} placeholder="أدخل الرمز المرسل إلى بريدك" />
+                </div>
+                <button type="submit" className="auth-submit">تحقق وتسجيل الدخول <span>←</span></button>
+                <button type="button" className="auth-back" onClick={() => { setLoginOtpSent(false); setLoginOtp(''); setAuthNotice(''); }}>العودة إلى تسجيل الدخول</button>
               </form>
             ) : (
-            <form id="login-form" onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">البريد الإلكتروني أو اسم المستخدم</label>
-                <div className="relative">
-                  <Mail className="absolute right-3 top-3 w-5 h-5 text-slate-400" />
-                  <input
-                    type="email"
-                    required
-                    placeholder="name@school.edu.sa"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
-                  />
+              <form id="login-form" onSubmit={handleLogin} className="auth-form">
+                <label htmlFor="login-email">البريد الإلكتروني</label>
+                <div className="auth-input-wrap">
+                  <Mail aria-hidden="true" />
+                  <input id="login-email" type="email" required autoComplete="username" placeholder="name@school.edu" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} />
                 </div>
-              </div>
-              {loginEmail.trim().toLowerCase() !== PASSWORDLESS_ADMIN_EMAIL && <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">كلمة المرور</label>
-                <div className="relative">
-                  <Lock className="absolute right-3 top-3 w-5 h-5 text-slate-400" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>}
-              <button
-                type="submit"
-                className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:opacity-95 transition-all text-sm"
-              >
-                {loginEmail.trim().toLowerCase() === PASSWORDLESS_ADMIN_EMAIL ? 'إرسال رمز الدخول إلى البريد' : 'الدخول إلى المنصة التعليمية'}
-              </button>
-            </form>
+                {loginEmail.trim().toLowerCase() !== PASSWORDLESS_ADMIN_EMAIL && <>
+                  <label htmlFor="login-password">كلمة المرور</label>
+                  <div className="auth-input-wrap">
+                    <Lock aria-hidden="true" />
+                    <input id="login-password" type="password" required autoComplete="current-password" placeholder="أدخل كلمة المرور" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} />
+                  </div>
+                </>}
+                <button type="submit" className="auth-submit">
+                  {loginEmail.trim().toLowerCase() === PASSWORDLESS_ADMIN_EMAIL ? 'إرسال رمز الدخول إلى البريد' : 'تسجيل الدخول'}
+                  <span>←</span>
+                </button>
+              </form>
             )}
-          ) : (
-            <form onSubmit={handleRegister} className="space-y-4">
-              <button type="button" onClick={() => setAuthMode('login')} className="mb-2 text-xs font-bold text-indigo-600 underline">العودة إلى تسجيل الدخول</button>
-              <div className="rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-800">هذه الصفحة مخصصة لتأسيس مدرسة جديدة وإنشاء حساب مديرها الأول. بعد التأسيس، يصدر المدير روابط الدعوة لبقية المستخدمين.</div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">الاسم الكامل</label>
-                <div className="relative">
-                  <User className="absolute right-3 top-3 w-5 h-5 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="أدخل اسمك الكامل"
-                    value={registerName}
-                    onChange={(e) => setRegisterName(e.target.value)}
-                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اسم المدرسة</label>
-                <input type="text" required value={registerSchoolName} onChange={(e) => setRegisterSchoolName(e.target.value)} placeholder="اسم المدرسة الرسمي" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">عنوان المدرسة</label>
-                <input type="text" value={registerSchoolAddress} onChange={(e) => setRegisterSchoolAddress(e.target.value)} placeholder="المدينة / المنطقة" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">هاتف المدرسة</label>
-                <input type="tel" value={registerSchoolPhone} onChange={(e) => setRegisterSchoolPhone(e.target.value)} placeholder="اختياري" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">البريد الإلكتروني المدرسي</label>
-                <div className="relative">
-                  <Mail className="absolute right-3 top-3 w-5 h-5 text-slate-400" />
-                  <input
-                    type="email"
-                    required
-                    placeholder="student@school.edu.sa"
-                    value={registerEmail}
-                    onChange={(e) => setRegisterEmail(e.target.value)}
-                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">كلمة المرور الجديدة</label>
-                <div className="relative">
-                  <Lock className="absolute right-3 top-3 w-5 h-5 text-slate-400" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={registerPassword}
-                    onChange={(e) => setRegisterPassword(e.target.value)}
-                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:opacity-95 transition-all text-sm flex items-center justify-center gap-2"
-              >
-                <UserPlus className="w-5 h-5" />
-                إنشاء حساب وتسجيل الدخول
-              </button>
-            </form>
-          )}
-
-          <div className="mt-6 space-y-1 text-center text-xs text-slate-400">
-            <p>{platformName} © 2026</p>
-            {(supportEmail || supportPhone) && <p>الدعم الفني: {supportEmail}{supportEmail && supportPhone ? ' · ' : ''}{supportPhone}</p>}
-          </div>
+            <div className="auth-card-footer"><span>تعليم</span><i /> <span>تواصل</span><i /> <span>إدارة ذكية</span></div>
+          </section>
+          <footer className="auth-footer">© {new Date().getFullYear()} {platformName || 'School'} · جميع الحقوق محفوظة</footer>
         </div>
-      </div>
+      </main>
     );
   }
 
