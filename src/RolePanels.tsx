@@ -29,7 +29,7 @@ export function StudentAcademicPanel({userId,name,schoolName,grade,track}:{userI
    <div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-white/10 p-3"><div className="text-[11px] text-indigo-100">الصف الدراسي</div><div className="mt-1 font-bold">{grade||'لم يحدد بعد'}</div></div><div className="rounded-xl bg-white/10 p-3"><div className="text-[11px] text-indigo-100">المسار</div><div className="mt-1 font-bold">{track||'غير محدد'}</div></div></div>
   </section>
   <div className="grid gap-3 sm:grid-cols-3">
-   <div className="rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-800"><Award className="mb-2 h-5 w-5 text-amber-500"/><div className="text-xs text-slate-500">متوسط الدرجات</div><div className="mt-1 text-2xl font-black">{loading?'—':average+'%'}</div></div>
+   <div className="rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-800"><Award className="mb-2 h-5 w-5 text-amber-500"/><div className="text-xs text-slate-500">متوسط الدرجات</div><div className="mt-1 text-2xl font-black">{loading?'—':grades.length?average+'%':'—'}</div></div>
    <div className="rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-800"><BookOpen className="mb-2 h-5 w-5 text-indigo-500"/><div className="text-xs text-slate-500">المقررات المرتبطة بالفصل</div><div className="mt-1 text-2xl font-black">{loading?'—':subjects.length}</div></div>
    <div className="rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-800"><ChartNoAxesCombined className="mb-2 h-5 w-5 text-emerald-500"/><div className="text-xs text-slate-500">التقييمات المسجلة</div><div className="mt-1 text-2xl font-black">{loading?'—':grades.length}</div></div>
   </div>
