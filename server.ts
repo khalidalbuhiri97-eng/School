@@ -26,9 +26,10 @@ const ai = process.env.GEMINI_API_KEY
 async function requireStaff(req: express.Request, res: express.Response, next: express.NextFunction) {
   const token = req.header('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token || !supabase) return res.status(401).json({ error: 'Authentication required' });
+  const requestSupabase = createClient(supabaseUrl!, supabaseAnonKey!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user) return res.status(401).json({ error: 'Invalid or expired session' });
-  const { data: profile, error: profileError } = await supabase.from('profiles')
+  const { data: profile, error: profileError } = await requestSupabase.from('profiles')
     .select('role,is_active,school_id').eq('id', data.user.id).single();
   if (profileError || !profile?.is_active || !profile.school_id || !['admin','teacher'].includes(profile.role))
     return res.status(403).json({ error: 'Only active school teachers and administrators can generate quizzes' });
