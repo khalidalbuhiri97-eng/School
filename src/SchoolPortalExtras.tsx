@@ -165,9 +165,13 @@ export function StaffAccessManager({user}:{user:User}) {
  const [busy,setBusy]=useState('');
  const [notice,setNotice]=useState('');
  const load=async()=>{
-  const {data:g}=await supabase.from('school_staff_permissions').select('user_id,permissions');
-  const {data:people,error}=await supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').in('role',['teacher','vice_principal','secretary','academic_supervisor','registrar']).order('full_name');
-  if(error){setNotice(error.message);return}
+  const {data:self,error:selfError}=await supabase.from('profiles').select('school_id').eq('id',user.id).single();
+  if(selfError||!self?.school_id){setNotice(selfError?.message||'تعذر تحديد المدرسة.');return}
+  const [{data:g,error:grantError},{data:people,error}]=await Promise.all([
+   supabase.from('school_staff_permissions').select('user_id,permissions').eq('school_id',self.school_id),
+   supabase.from('profiles').select('id,full_name,role,is_active,is_suspended').eq('school_id',self.school_id).in('role',['teacher','vice_principal','secretary','academic_supervisor','registrar']).order('full_name')
+  ]);
+  if(error||grantError){setNotice(error?.message||grantError?.message||'تعذر تحميل صلاحيات الموظفين.');return}
   setMembers(people||[]);
   const map:Record<string,Record<string,boolean>>={};
   (g||[]).forEach((x:any)=>map[x.user_id]=x.permissions||{});
