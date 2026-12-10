@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
 import { PlatformLibrary } from './SchoolTimetableLibrary';
-import { Activity, AlertCircle, BookMarked, Building2, ClipboardList, GraduationCap, Library, RefreshCw, Search, ShieldCheck, Users, UserRoundCheck, School, CalendarDays, FileText, LayoutDashboard } from 'lucide-react';
+import { Activity, AlertCircle, BookMarked, Building2, ClipboardList, GraduationCap, Library, RefreshCw, Search, ShieldCheck, Users, UserRoundCheck, School, CalendarDays, FileText, LayoutDashboard, LogOut } from 'lucide-react';
 
 type PlatformUser = { id:string; name:string; role:string; email:string; schoolName:string; grade:string; track:string; avatar:string; schoolLogo:string };
 type Snapshot = { metrics:Record<string,number>; schools:any[]; users:any[]; recent_activity:any[] };
@@ -9,7 +9,7 @@ const roleLabels:Record<string,string>={admin:'مدير مدرسة',vice_princip
 const number=(v:any)=>new Intl.NumberFormat('ar').format(Number(v||0));
 const date=(v:string)=>v?new Date(v).toLocaleString('ar',{dateStyle:'medium',timeStyle:'short'}):'—';
 
-export default function PlatformAdminDashboard({user}:{user:PlatformUser}) {
+export default function PlatformAdminDashboard({user,onLogout}:{user:PlatformUser;onLogout:()=>void}) {
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[loading,setLoading]=useState(true),[notice,setNotice]=useState('');
  const [tab,setTab]=useState<'overview'|'schools'|'users'|'activity'|'library'>('overview'),[query,setQuery]=useState(''),[busyId,setBusyId]=useState(''),[refreshing,setRefreshing]=useState(false);
  const load=useCallback(async(quiet=false)=>{
@@ -75,7 +75,7 @@ export default function PlatformAdminDashboard({user}:{user:PlatformUser}) {
  return <div dir="rtl" className="min-h-screen bg-slate-50 text-slate-800"><div className="mx-auto max-w-7xl space-y-6 p-4 md:p-7">
   <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-l from-slate-950 via-indigo-950 to-blue-900 p-5 text-white shadow-lg md:p-7">
    <div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15"><ShieldCheck className="h-7 w-7"/></div><div><p className="text-xs font-bold text-blue-200">الإدارة المركزية</p><h1 className="text-xl font-black md:text-2xl">إدارة منصة التعليم</h1><p className="mt-1 text-xs text-slate-300">تحكم شامل في المدارس والمستخدمين والخدمات والموارد</p></div></div>
-   <div className="flex items-center gap-3"><div className="text-left"><p className="text-sm font-bold">{user.name}</p><p className="text-[11px] text-blue-200">مسؤول النظام المركزي</p></div><button onClick={()=>void load(true)} disabled={refreshing} className="rounded-xl border border-white/20 bg-white/10 p-3 hover:bg-white/20 disabled:opacity-50" title="تحديث البيانات"><RefreshCw className={`h-4 w-4 ${refreshing?'animate-spin':''}`}/></button></div>
+   <div className="flex items-center gap-3"><div className="text-left"><p className="text-sm font-bold">{user.name}</p><p className="text-[11px] text-blue-200">مسؤول النظام المركزي</p></div><button onClick={()=>void load(true)} disabled={refreshing} className="rounded-xl border border-white/20 bg-white/10 p-3 hover:bg-white/20 disabled:opacity-50" title="تحديث البيانات"><RefreshCw className={`h-4 w-4 ${refreshing?'animate-spin':''}`}/></button><button onClick={onLogout} className="rounded-xl border border-white/20 bg-white/10 p-3 hover:bg-rose-500/30" title="تسجيل الخروج"><LogOut className="h-4 w-4"/></button></div>
   </header>
   <nav className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">{nav.map(item=>{const Icon=item.icon;return <button key={item.id} onClick={()=>{setTab(item.id);setQuery('')}} className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${tab===item.id?'bg-indigo-600 text-white shadow':'text-slate-600 hover:bg-slate-100'}`}><Icon className="h-4 w-4"/>{item.label}</button>})}</nav>
   {notice&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{notice}</div>}
