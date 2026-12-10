@@ -167,7 +167,7 @@ export function StaffAccessManager({user}:{user:User}) {
   if(error){setNotice(error.message);return}
   setMembers(people||[]);
   const map:Record<string,Record<string,boolean>>={};
-  (g.data||[]).forEach((x:any)=>map[x.user_id]=x.permissions||{});
+  (g||[]).forEach((x:any)=>map[x.user_id]=x.permissions||{});
   setGrants(map);
  };
  useEffect(()=>{load()},[user.id]);
