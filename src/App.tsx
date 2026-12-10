@@ -202,6 +202,7 @@ export default function App() {
       profile = refreshed.data;
     }
     if (!profile.is_active || profile.is_suspended) throw new Error('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة.');
+    if (!profile.school_id) throw new Error('هذا الحساب غير مرتبط بمدرسة. اطلب من مدير المدرسة إنشاء الحساب أو أكمل تسجيل المدرسة.');
     let schoolName = '';
     if (profile.school_id) {
       const { data: school, error: schoolError } = await supabase.from('schools').select('name').eq('id', profile.school_id).single();
@@ -661,6 +662,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6">
+        {authNotice && <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
         {/* TAB 1: HOME & PRINCIPAL WORD */}
         {activeTab === 'home' && (
           <div className="space-y-6">
