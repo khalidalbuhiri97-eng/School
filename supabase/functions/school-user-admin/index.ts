@@ -124,6 +124,24 @@ Deno.serve(async (req: Request) => {
     }
     if (!canManageStaff) return json({ error: "لا تملك صلاحية إدارة دعوات وحسابات المدرسة." }, 403);
 
+    if (action === "set_permissions") {
+      if (manager.role !== "admin") return json({ error: "تعديل صلاحيات الحسابات متاح لمدير المدرسة فقط." }, 403);
+      const targetId = String(body.userId || "");
+      const permissions = body.permissions && typeof body.permissions === "object" ? body.permissions : {};
+      if (!targetId || targetId === caller.id) return json({ error: "حدد حساباً صالحاً." }, 400);
+      const { data: target } = await admin.from("profiles").select("id,role,school_id").eq("id", targetId).maybeSingle();
+      if (!target || target.school_id !== manager.school_id || target.role === "admin") return json({ error: "الحساب غير تابع لهذه المدرسة أو لا يمكن تعديل صلاحياته." }, 403);
+      const allowed = ["manage_classes","manage_staff","manage_students","view_students","view_grades","approve_grades","view_attendance","manage_attendance","manage_lessons","manage_announcements","manage_messages","manage_notifications","manage_school_profile"];
+      const safePermissions: Record<string,boolean> = {};
+      for (const key of allowed) safePermissions[key] = permissions[key] === true;
+      const { error: saveError } = await admin.from("school_staff_permissions").upsert({
+        school_id: manager.school_id, user_id: targetId, granted_by: caller.id,
+        permissions: safePermissions, updated_at: new Date().toISOString()
+      }, { onConflict: "school_id,user_id" });
+      if (saveError) throw saveError;
+      return json({ success: true, permissions: safePermissions });
+    }
+
     if (action === "create_invitation") {
       const role = String(body.role || "");
       const classId = body.classId ? String(body.classId) : null;
