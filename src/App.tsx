@@ -615,9 +615,9 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen ${darkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-800'} font-sans flex flex-col`} dir="rtl">
+    <div className={`app-shell min-h-screen ${darkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-800'} font-sans flex flex-col`} dir="rtl">
       {/* Top Header */}
-      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-xs">
+      <header className="app-topbar bg-white/95 dark:bg-slate-800/95 backdrop-blur border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {currentUser.schoolLogo ? <img src={currentUser.schoolLogo} alt="شعار المدرسة" className="h-10 w-10 rounded-xl border bg-white object-contain p-1 shadow"/> : <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow"><GraduationCap className="w-6 h-6" /></div>}
@@ -638,13 +638,10 @@ export default function App() {
               {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
 
-            <div className="flex items-center gap-2 border-r border-slate-200 dark:border-slate-700 pr-4">
-              <img src={currentUser.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120'} alt={currentUser.name} className="w-9 h-9 rounded-full object-cover border-2 border-indigo-500" />
-              <div className="hidden md:block text-right">
-                <div className="text-xs font-bold">{currentUser.name}</div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">{currentUser.schoolName}</div>
-              </div>
-            </div>
+            <button onClick={() => setActiveTab('notifications')} className="relative p-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200" title="الإشعارات" aria-label="فتح الإشعارات">
+              <Bell className="w-5 h-5" />
+              {unreadNotifications > 0 && <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
+            </button>
 
             <button
               onClick={handleLogout}
@@ -658,8 +655,14 @@ export default function App() {
       </header>
 
       {/* Role-aware navigation sidebar */}
-      <div className="bg-white/95 dark:bg-slate-800/95 backdrop-blur border-b border-slate-200 dark:border-slate-700 px-4 md:fixed md:right-0 md:top-16 md:bottom-0 md:z-20 md:w-64 md:overflow-y-auto md:border-l md:shadow-lg">
+      <div className="app-sidebar bg-white/95 dark:bg-slate-800/95 backdrop-blur border-b border-slate-200 dark:border-slate-700 px-4 md:fixed md:right-0 md:top-16 md:bottom-0 md:z-20 md:w-64 md:overflow-y-auto md:border-l md:shadow-lg">
         <div className="max-w-7xl mx-auto flex gap-2 overflow-x-auto py-2 md:flex-col md:py-5 md:px-1">
+          <button onClick={() => setActiveTab('settings')} className="mb-3 hidden md:flex w-full items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-right">
+            <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center">
+              {currentUser.avatar ? <img src={currentUser.avatar} alt={currentUser.name} className="h-full w-full object-cover"/> : <User className="h-6 w-6"/>}
+            </span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black">{currentUser.name}</span><span className="block truncate text-[11px] text-slate-500">{currentUser.schoolName}</span><span className="block text-[10px] font-bold text-indigo-600">الملف الشخصي</span></span>
+          </button>
           <button
             onClick={() => setActiveTab('home')}
             className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'home' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
@@ -720,7 +723,7 @@ export default function App() {
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 md:mr-64">
+      <main className="app-content flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 md:mr-64">
         {authNotice && <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
         {/* TAB 1: HOME & PRINCIPAL WORD */}
         {activeTab === 'home' && (
