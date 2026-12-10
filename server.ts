@@ -81,6 +81,57 @@ Create exactly ${questionCount} questions. Each question must have four options,
   }
 });
 
+
+app.post('/api/exams/submit', async (req, res) => {
+  try {
+    const token = req.header('authorization')?.replace(/^Bearer\\s+/i, '');
+    const { attemptId, answers } = req.body || {};
+    if (!token || !supabase || !attemptId || !Array.isArray(answers))
+      return res.status(400).json({ error: 'Invalid submission' });
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !authData.user) return res.status(401).json({ error: 'Invalid session' });
+    const { data: attempt, error: attemptError } = await supabase.from('quiz_attempts')
+      .select('id,quiz_id,student_id,status,school_id').eq('id', attemptId).single();
+    if (attemptError || !attempt || attempt.student_id !== authData.user.id || attempt.status !== 'in_progress')
+      return res.status(403).json({ error: 'Attempt is unavailable' });
+    const { data: profile } = await supabase.from('profiles').select('role,school_id,is_active')
+      .eq('id', authData.user.id).single();
+    if (!profile?.is_active || profile.role !== 'student' || profile.school_id !== attempt.school_id)
+      return res.status(403).json({ error: 'Student access denied' });
+    const { data: questions, error: questionsError } = await supabase.from('quiz_questions')
+      .select('id,quiz_id,points').eq('quiz_id', attempt.quiz_id);
+    if (questionsError || !questions) return res.status(500).json({ error: 'Could not load quiz questions' });
+    const { data: keys, error: keysError } = await supabase.from('quiz_answer_keys')
+      .select('question_id,correct_option_index').in('question_id', questions.map(q => q.id));
+    if (keysError || !keys) return res.status(500).json({ error: 'Could not grade answers' });
+    const keyMap = new Map(keys.map(k => [k.question_id, k.correct_option_index]));
+    const questionMap = new Map(questions.map(q => [q.id, q]));
+    const validAnswers = answers.filter((a: any) => questionMap.has(a.question_id) &&
+      Number.isInteger(a.selected_option_index) && a.selected_option_index >= 0 && a.selected_option_index <= 3);
+    const rows = validAnswers.map((a: any) => {
+      const q = questionMap.get(a.question_id)!;
+      const correct = keyMap.get(a.question_id) === a.selected_option_index;
+      return { attempt_id: attemptId, question_id: q.id, selected_option_index: a.selected_option_index,
+        is_correct: correct, points_awarded: correct ? q.points : 0 };
+    });
+    if (rows.length) {
+      const { error } = await supabase.from('quiz_responses').upsert(rows, { onConflict: 'attempt_id,question_id' });
+      if (error) return res.status(500).json({ error: 'Could not save responses' });
+    }
+    const total = questions.reduce((sum, q) => sum + Number(q.points), 0);
+    const awarded = rows.reduce((sum, r) => sum + Number(r.points_awarded), 0);
+    const score = total ? Math.round((awarded / total) * 10000) / 100 : 0;
+    const { error: updateError } = await supabase.from('quiz_attempts')
+      .update({ score, total_points: total, status: 'submitted', submitted_at: new Date().toISOString() })
+      .eq('id', attemptId).eq('student_id', authData.user.id).eq('status', 'in_progress');
+    if (updateError) return res.status(500).json({ error: 'Could not finalize attempt' });
+    return res.json({ success: true, score });
+  } catch (error) {
+    console.error('Quiz submission error:', error);
+    return res.status(500).json({ error: 'Submission failed' });
+  }
+});
+
 async function startServer() {
   const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
   app.use(vite.middlewares);
