@@ -32,6 +32,7 @@ interface Course {
 }
 
 interface Question {
+  id?: string;
   questionText: string;
   options: string[];
   correctIndex: number;
@@ -64,7 +65,7 @@ interface Lesson {
   title: string;
   subject: string;
   teacher: string;
-  type: 'video' | 'pdf' | 'live';
+  type: 'video' | 'pdf' | 'live' | 'document' | 'link';
   url: string;
   downloaded: boolean;
 }
@@ -130,6 +131,8 @@ export default function App() {
   const [examResults, setExamResults] = useState<ExamResult[]>([]);
 
   const [activeExam, setActiveExam] = useState<Quiz | null>(null);
+  const [activeAttemptId, setActiveAttemptId] = useState<string | null>(null);
+  const [learningError, setLearningError] = useState('');
   const [selectedAnswers, setSelectedAnswers] = useState<number[]>([]);
   const [totalSecondsLeft, setTotalSecondsLeft] = useState<number>(300);
   const [examFinished, setExamFinished] = useState(false);
@@ -303,6 +306,83 @@ export default function App() {
   }, [activeTab, currentUser?.id, currentUser?.schoolId]);
 
   useEffect(() => {
+    if (!currentUser?.schoolId || !['home', 'quizzes', 'lessons'].includes(activeTab)) return;
+    let cancelled = false;
+    const loadLearningData = async () => {
+      setLearningError('');
+      if (activeTab === 'home' || activeTab === 'quizzes') {
+        let query = supabase.from('quizzes')
+          .select('id, title, difficulty, duration_minutes, created_at, subjects(name), quiz_questions(id, question_text, options, sort_order)')
+          .eq('school_id', currentUser.schoolId)
+          .order('created_at', { ascending: false });
+        if (currentUser.role === 'student') {
+          query = query.eq('status', 'published');
+          const { data: enrollments } = await supabase.from('class_enrollments').select('class_id').eq('student_id', currentUser.id);
+          const classIds = (enrollments || []).map((row: any) => row.class_id).filter(Boolean);
+          query = classIds.length
+            ? query.or('class_id.is.null,class_id.in.(' + classIds.join(',') + ')')
+            : query.is('class_id', null);
+        }
+        const { data, error } = await query;
+        if (cancelled) return;
+        if (error) setLearningError('تعذر تحميل الاختبارات: ' + error.message);
+        else setQuizzes((data || []).map((row: any) => ({
+          id: row.id,
+          quizTitle: row.title,
+          subject: Array.isArray(row.subjects) ? row.subjects[0]?.name || 'عام' : row.subjects?.name || 'عام',
+          teacherName: 'معلم المدرسة',
+          grade: currentUser.grade || 'جميع الصفوف',
+          difficulty: row.difficulty,
+          durationMinutes: row.duration_minutes,
+          createdAt: new Date(row.created_at).toLocaleDateString('ar'),
+          questions: (row.quiz_questions || []).sort((a: any,b: any) => a.sort_order-b.sort_order).map((question: any) => ({
+            id: question.id, questionText: question.question_text,
+            options: Array.isArray(question.options) ? question.options : [],
+            correctIndex: -1, explanation: ''
+          }))
+        })));
+      }
+      if (activeTab === 'home' || activeTab === 'lessons') {
+        const { data, error } = await supabase.from('lessons')
+          .select('id, title, content_type, external_url, storage_path, subjects(name), created_at')
+          .eq('school_id', currentUser.schoolId)
+          .order('created_at', { ascending: false });
+        if (cancelled) return;
+        if (error) setLearningError((current) => current || ('تعذر تحميل الدروس: ' + error.message));
+        else {
+          const mapped = await Promise.all((data || []).map(async (row: any) => {
+            let url = row.external_url || '';
+            if (row.storage_path) {
+              const { data: signed } = await supabase.storage.from('school-materials').createSignedUrl(row.storage_path, 3600);
+              if (signed?.signedUrl) url = signed.signedUrl;
+            }
+            return {
+              id: row.id, title: row.title,
+              subject: Array.isArray(row.subjects) ? row.subjects[0]?.name || 'عام' : row.subjects?.name || 'عام',
+              teacher: 'معلم المدرسة', type: row.content_type, url, downloaded: false
+            } as Lesson;
+          }));
+          if (!cancelled) setLessons(mapped);
+        }
+      }
+      if (activeTab === 'home' && currentUser.role === 'student') {
+        const { data, error } = await supabase.from('quiz_attempts')
+          .select('id, score, submitted_at, quizzes(title)')
+          .eq('student_id', currentUser.id).not('submitted_at', 'is', null)
+          .order('submitted_at', { ascending: false }).limit(20);
+        if (!cancelled && !error) setExamResults((data || []).map((row: any) => ({
+          id: row.id, quizTitle: Array.isArray(row.quizzes) ? row.quizzes[0]?.title || 'اختبار' : row.quizzes?.title || 'اختبار',
+          subject: 'عام', score: Number(row.score || 0),
+          date: row.submitted_at ? new Date(row.submitted_at).toLocaleDateString('ar') : '',
+          status: Number(row.score || 0) >= 90 ? 'excellent' : 'passed'
+        })));
+      }
+    };
+    loadLearningData().catch(() => { if (!cancelled) setLearningError('حدث خطأ أثناء تحميل المحتوى التعليمي.'); });
+    return () => { cancelled = true; };
+  }, [activeTab, currentUser?.id, currentUser?.schoolId, currentUser?.role]);
+
+  useEffect(() => {
     if (activeTab !== 'budget' || !currentUser || currentUser.role !== 'admin' || !currentUser.schoolId) return;
     let cancelled = false;
     setBudgetLoading(true);
@@ -458,7 +538,16 @@ export default function App() {
     }
   };
 
-  const startExam = (quiz: Quiz) => {
+  const startExam = async (quiz: Quiz) => {
+    if (!currentUser || currentUser.role !== 'student') return;
+    const { data: attempt, error } = await supabase.from('quiz_attempts').insert({
+      school_id: currentUser.schoolId, quiz_id: quiz.id, student_id: currentUser.id
+    }).select('id').single();
+    if (error || !attempt) {
+      alert('تعذر بدء الاختبار: ' + (error?.message || 'لم يتم إنشاء المحاولة.'));
+      return;
+    }
+    setActiveAttemptId(attempt.id);
     setActiveExam(quiz);
     setSelectedAnswers(new Array(quiz.questions.length).fill(-1));
     setTotalSecondsLeft(quiz.durationMinutes * 60);
@@ -472,25 +561,28 @@ export default function App() {
     setSelectedAnswers(updated);
   };
 
-  const submitExam = () => {
-    if (!activeExam) return;
-    let correctCount = 0;
-    activeExam.questions.forEach((q, idx) => {
-      if (selectedAnswers[idx] === q.correctIndex) correctCount++;
+  const submitExam = async () => {
+    if (!activeExam || !activeAttemptId) return;
+    const answers = activeExam.questions.map((question, index) => ({
+      question_id: question.id,
+      selected_option_index: selectedAnswers[index]
+    })).filter((answer) => answer.question_id && answer.selected_option_index >= 0);
+    const { data, error } = await supabase.rpc('submit_quiz_attempt', {
+      p_attempt_id: activeAttemptId, p_answers: answers
     });
-    const finalScore = Math.round((correctCount / activeExam.questions.length) * 100);
+    if (error) {
+      alert('تعذر تسليم الاختبار وتصحيحه: ' + error.message);
+      return;
+    }
+    const finalScore = Number(data || 0);
     setExamScore(finalScore);
     setExamFinished(true);
-
     const newResult: ExamResult = {
-      id: 'res-' + Date.now(),
-      quizTitle: activeExam.quizTitle,
-      subject: activeExam.subject,
-      score: finalScore,
-      date: 'اليوم',
+      id: activeAttemptId, quizTitle: activeExam.quizTitle, subject: activeExam.subject,
+      score: finalScore, date: new Date().toLocaleDateString('ar'),
       status: finalScore >= 90 ? 'excellent' : 'passed'
     };
-    setExamResults([newResult, ...examResults]);
+    setExamResults((items) => [newResult, ...items]);
   };
 
   const formatTime = (totalSecs: number) => {
@@ -675,7 +767,7 @@ export default function App() {
                     {examScore}%
                   </div>
                   <h3 className="text-lg font-bold">تم التصحيح الفوري وإعلان النتيجة!</h3>
-                  <button onClick={() => setActiveExam(null)} className="w-full py-3 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow mt-3">العودة للرئيسية</button>
+                  <button onClick={() => { setActiveExam(null); setActiveAttemptId(null); }} className="w-full py-3 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow mt-3">العودة للرئيسية</button>
                 </div>
               )}
             </div>
@@ -792,10 +884,10 @@ export default function App() {
                       <div className="text-xs font-bold truncate">{quiz.quizTitle}</div>
                       <div className="text-[10px] text-slate-500">{quiz.subject} · مستوى: {quiz.difficulty} · {quiz.durationMinutes} دقيقة</div>
                     </div>
-                    <button onClick={() => startExam(quiz)} className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 shrink-0">
+                    {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 shrink-0">
                       <Play className="w-3.5 h-3.5" />
                       <span>بدء الاختبار</span>
-                    </button>
+                    </button>}
                   </div>
                 ))}
               </div>
@@ -825,10 +917,10 @@ export default function App() {
                     <span className="text-[10px] text-slate-400">المستوى: {quiz.difficulty} · {quiz.durationMinutes} دقائق</span>
                   </div>
                   <div className="text-xs font-bold">{quiz.quizTitle}</div>
-                  <button onClick={() => startExam(quiz)} className="w-full py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5">
+                  {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="w-full py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5">
                     <Play className="w-4 h-4" />
                     <span>ابدأ الاختبار الآن</span>
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>
