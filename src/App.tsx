@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './lib/supabase';
 import SchoolOperations from './SchoolOperations';
+import { TeacherExamStudio, StudentExamPortal } from './ExamWorkflows';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -860,7 +861,7 @@ export default function App() {
                 <h2 className="text-xl font-black">الاختبارات الذكية والتقييم الآلي بالذكاء الاصطناعي</h2>
                 <p className="text-xs text-slate-500">توليد اختبارات من ملفات PDF أو موضوعات دراسية مع تصحيح فوري وتوقيت زمني</p>
               </div>
-              {(currentUser.role === 'teacher' || currentUser.role === 'admin') && (
+              {false && (
                 <button
                   onClick={() => setShowAiQuizModal(true)}
                   className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5"
@@ -871,7 +872,12 @@ export default function App() {
               )}
             </div>
 
-            {activeExam ? (
+            {(currentUser.role === 'teacher' || currentUser.role === 'admin') ? (
+              <TeacherExamStudio user={currentUser} />
+            ) : (
+              <StudentExamPortal user={currentUser} />
+            )}
+            {false ? (
               <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xl max-w-3xl mx-auto">
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-4 mb-6">
                   <div>
