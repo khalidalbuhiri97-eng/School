@@ -3,7 +3,7 @@ import { supabase } from './lib/supabase';
 import { FileUp, Sparkles, Save, Send, Clock3, ShieldCheck, RefreshCw, ClipboardCheck, BookOpen, AlertCircle } from 'lucide-react';
 
 type AppUser = { id: string; name: string; role: string; schoolName: string };
-type GeneratedQuestion = { questionText: string; options: string[]; correctIndex: number; explanation: string; points?: number };
+type GeneratedQuestion = { questionText: string; options: string[]; correctIndex: number; explanation: string; points?: number; timeLimitSeconds?: number | null };
 type QuizRow = { id: string; title: string; status: string; question_count: number; duration_minutes: number; created_at: string; subject_id?: string | null; class_id?: string | null; difficulty?: string; ai_generated?: boolean };
 type ReviewRow = { id: string; student_id: string; quiz_id: string; score: number | null; auto_score: number | null; reviewed_score: number | null; status: string; review_status: string; submitted_at: string | null; quiz_title?: string; student_name?: string };
 
@@ -89,7 +89,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       const data=await response.json();
       if(!response.ok||!data.success) throw new Error(data.error||'تعذر إنشاء الاختبار.');
       setDraftGeneratedByAI(true);
-      setDraft({title:data.quiz.quizTitle,questions:data.quiz.questions.map((q:GeneratedQuestion)=>({...q,options:q.options.slice(0,4),points:1}))});
+      setDraft({title:data.quiz.quizTitle,questions:data.quiz.questions.map((q:GeneratedQuestion)=>({...q,options:q.options.slice(0,4),points:1,timeLimitSeconds:null}))});
       setNotice(`أنشأ الذكاء الاصطناعي ${data.quiz.questions.length} سؤالاً. راجع كل سؤال والإجابة النموذجية قبل الحفظ والنشر.`);
     } catch(err:any){setNotice(err.message||'حدث خطأ أثناء التوليد.');}
     finally{setBusy(false);}
@@ -103,7 +103,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     const q=draft.questions[qi];const options=[...q.options];options[oi]=value;
     updateQuestion(qi,{options});
   };
-  const addQuestion=()=>setDraft(old=>old?({...old,questions:[...old.questions,{questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1}]}):old);
+  const addQuestion=()=>setDraft(old=>old?({...old,questions:[...old.questions,{questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1,timeLimitSeconds:null}]}):old);
   const removeQuestion=(index:number)=>setDraft(old=>old?({...old,questions:old.questions.filter((_,i)=>i!==index)}):old);
   const startManualDraft=()=>{setEditingQuizId(null);setDraftGeneratedByAI(false);setDraft({title:topic||'اختبار جديد',questions:Array.from({length:5},()=>({questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1}))});setNotice('أكمل الأسئلة وحدد الإجابة الصحيحة ثم احفظ الاختبار كمسودة أو انشره بعد المراجعة.');};
 
@@ -145,7 +145,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         const q=draft.questions[i];
         const {data:question,error:questionError}=await supabase.from('quiz_questions').insert({
           quiz_id:quizId,question_text:q.questionText,question_type:'single_choice',
-          options:q.options,points:q.points||1,sort_order:i+1,explanation:null
+          options:q.options,points:q.points||1,time_limit_seconds:q.timeLimitSeconds||null,sort_order:i+1,explanation:null
         }).select('id').single();
         if(questionError||!question)throw questionError||new Error('تعذر حفظ أحد الأسئلة.');
         const {error:keyError}=await supabase.from('quiz_answer_keys').insert({
@@ -188,7 +188,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     try{
       const [quizResult,questionResult]=await Promise.all([
         supabase.from('quizzes').select('id,title,description,subject_id,class_id,difficulty,duration_minutes,available_from,available_until').eq('id',q.id).single(),
-        supabase.from('quiz_questions').select('id,question_text,options,points,sort_order').eq('quiz_id',q.id).order('sort_order')
+        supabase.from('quiz_questions').select('id,question_text,options,points,time_limit_seconds,sort_order').eq('quiz_id',q.id).order('sort_order')
       ]);
       if(quizResult.error)throw quizResult.error;if(questionResult.error)throw questionResult.error;
       const ids=(questionResult.data||[]).map((x:any)=>x.id);
@@ -196,7 +196,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       if(keyError)throw keyError;
       const keyMap=Object.fromEntries((keys||[]).map((x:any)=>[x.question_id,x]));
       setDraftGeneratedByAI(Boolean(q.ai_generated));
-      setDraft({title:quizResult.data.title,questions:(questionResult.data||[]).map((x:any)=>({questionText:x.question_text,options:x.options,points:x.points,correctIndex:keyMap[x.id]?.correct_option_index??0,explanation:keyMap[x.id]?.rationale||''}))});
+      setDraft({title:quizResult.data.title,questions:(questionResult.data||[]).map((x:any)=>({questionText:x.question_text,options:x.options,points:x.points,timeLimitSeconds:x.time_limit_seconds??null,correctIndex:keyMap[x.id]?.correct_option_index??0,explanation:keyMap[x.id]?.rationale||''}))});
       setEditingQuizId(q.id);setTopic(quizResult.data.description||'');setSubjectId(quizResult.data.subject_id||'');setClassId(quizResult.data.class_id||'');
       setDifficulty(quizResult.data.difficulty||'متوسط');setDuration(quizResult.data.duration_minutes||30);setAvailableFrom(quizResult.data.available_from?new Date(quizResult.data.available_from).toISOString().slice(0,16):'');setAvailableUntil(quizResult.data.available_until?new Date(quizResult.data.available_until).toISOString().slice(0,16):'');setFile(null);setTab('create');
     }catch(err:any){setNotice(err.message||'تعذر فتح مسودة الاختبار.');}
@@ -254,7 +254,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       <label className="mb-4 block text-sm font-bold">عنوان الاختبار<input className={field+' mt-1'} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
       <button type="button" onClick={addQuestion} className="mb-4 rounded-xl border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">+ إضافة سؤال</button>
       <div className="space-y-4">{draft.questions.map((q,i)=><div key={i} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><b>السؤال {i+1}</b><div className="flex items-center gap-2"><label className="text-xs text-slate-500">الدرجة <input type="number" min="0.25" max="100" step="0.25" className="w-20 rounded-lg border px-2 py-1 text-xs" value={q.points||1} onChange={e=>updateQuestion(i,{points:Number(e.target.value)})}/></label><button type="button" onClick={()=>removeQuestion(i)} className="rounded-lg px-2 py-1 text-xs font-bold text-rose-600">حذف السؤال</button></div></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><b>السؤال {i+1}</b><div className="flex items-center gap-2"><label className="text-xs text-slate-500">الدرجة <input type="number" min="0.25" max="100" step="0.25" className="w-20 rounded-lg border px-2 py-1 text-xs" value={q.points||1} onChange={e=>updateQuestion(i,{points:Number(e.target.value)})}/></label><label className="text-xs text-slate-500">وقت السؤال (ثانية، اختياري) <input type="number" min="5" max="3600" step="5" placeholder="بدون حد" className="w-24 rounded-lg border px-2 py-1 text-xs" value={q.timeLimitSeconds??''} onChange={e=>updateQuestion(i,{timeLimitSeconds:e.target.value?Number(e.target.value):null})}/></label><button type="button" onClick={()=>removeQuestion(i)} className="rounded-lg px-2 py-1 text-xs font-bold text-rose-600">حذف السؤال</button></div></div>
         <textarea rows={2} className={field+' mb-3'} value={q.questionText} onChange={e=>updateQuestion(i,{questionText:e.target.value})}/>
         <div className="grid gap-2 sm:grid-cols-2">{q.options.map((o,j)=><label key={j} className={`flex items-center gap-2 rounded-lg border p-2 text-sm ${q.correctIndex===j?'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/20':'border-slate-200'}`}><input type="radio" name={`correct-${i}`} checked={q.correctIndex===j} onChange={()=>updateQuestion(i,{correctIndex:j})}/><span className="text-xs font-bold">{String.fromCharCode(65+j)}</span><input className="min-w-0 flex-1 bg-transparent outline-none" value={o} onChange={e=>updateOption(i,j,e.target.value)}/></label>)}</div>
         <label className="mt-3 block text-xs font-bold text-slate-600">تفسير الإجابة الصحيحة<textarea rows={2} className={field+' mt-1'} value={q.explanation||''} onChange={e=>updateQuestion(i,{explanation:e.target.value})}/></label>
@@ -288,6 +288,8 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
   const [questions,setQuestions]=useState<any[]>([]);
   const [answers,setAnswers]=useState<Record<string,number>>({});
   const [remaining,setRemaining]=useState(0);
+  const [currentQuestionIndex,setCurrentQuestionIndex]=useState(0);
+  const [questionRemaining,setQuestionRemaining]=useState(0);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
 
@@ -306,15 +308,18 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
   useEffect(()=>{load();},[load]);
   useEffect(()=>{if(!active||remaining<=0)return;const timer=window.setInterval(()=>setRemaining(v=>Math.max(0,v-1)),1000);return()=>window.clearInterval(timer);},[active,remaining]);
   useEffect(()=>{if(active&&remaining===0&&active.id&&Object.keys(answers).length>=0){submit();}},[remaining]);
+  const activeQuestion=questions[currentQuestionIndex];
+  useEffect(()=>{if(!active||!activeQuestion?.time_limit_seconds||questionRemaining<=0)return;const timer=window.setInterval(()=>setQuestionRemaining(v=>Math.max(0,v-1)),1000);return()=>window.clearInterval(timer);},[active?.attemptId,currentQuestionIndex,activeQuestion?.time_limit_seconds,questionRemaining]);
+  useEffect(()=>{if(!active||!activeQuestion?.time_limit_seconds||questionRemaining!==0)return;if(currentQuestionIndex<questions.length-1){setCurrentQuestionIndex(i=>i+1);setQuestionRemaining(questions[currentQuestionIndex+1]?.time_limit_seconds||0);}else{submit();}},[questionRemaining,active?.attemptId,currentQuestionIndex,questions]);
 
   const start=async(q:any)=>{
     setBusy(true);setNotice('');
     try{
       const {data:attempt,error}=await supabase.from('quiz_attempts').insert({school_id:schoolId,quiz_id:q.id,student_id:user.id,status:'in_progress'}).select('id').single();
       if(error||!attempt)throw error||new Error('تعذر بدء الاختبار.');
-      const {data:qs,error:qe}=await supabase.from('quiz_questions').select('id,question_text,options,points,sort_order').eq('quiz_id',q.id).order('sort_order');
+      const {data:qs,error:qe}=await supabase.from('quiz_questions').select('id,question_text,options,points,time_limit_seconds,sort_order').eq('quiz_id',q.id).order('sort_order');
       if(qe||!qs?.length)throw qe||new Error('لا توجد أسئلة في الاختبار.');
-      setActive({...q,attemptId:attempt.id});setQuestions(qs);setAnswers({});setRemaining(q.duration_minutes*60);
+      setActive({...q,attemptId:attempt.id});setQuestions(qs);setAnswers({});setRemaining(q.duration_minutes*60);setCurrentQuestionIndex(0);setQuestionRemaining(qs[0]?.time_limit_seconds||0);
     }catch(err:any){setNotice(err.message||'تعذر بدء الاختبار.');}
     finally{setBusy(false);}
   };
@@ -336,8 +341,8 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
     {notice&&<div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">{notice}</div>}
     {active?<div className={panel}>
       <div className="mb-4 flex items-center justify-between gap-2"><h3 className="font-black">{active.title}</h3><span className="rounded-xl bg-rose-50 px-3 py-2 font-mono font-bold text-rose-700">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</span></div>
-      <div className="space-y-4">{questions.map((q,i)=><div key={q.id} className="rounded-xl border p-4"><p className="mb-3 font-bold">{i+1}. {q.question_text}</p><div className="grid gap-2 sm:grid-cols-2">{(q.options as string[]).map((o,j)=><label key={j} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${answers[q.id]===j?'border-indigo-500 bg-indigo-50':'border-slate-200'}`}><input type="radio" name={q.id} checked={answers[q.id]===j} onChange={()=>setAnswers(v=>({...v,[q.id]:j}))}/>{o}</label>)}</div></div>)}</div>
-      <button disabled={busy} onClick={submit} className="mt-4 w-full rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white disabled:opacity-60">{busy?'جارٍ التسليم...':'تسليم الاختبار'}</button>
+      {activeQuestion&&<div className="rounded-xl border p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-slate-500">السؤال {currentQuestionIndex+1} من {questions.length} · الدرجة {activeQuestion.points}</span>{activeQuestion.time_limit_seconds&&<span className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">وقت السؤال: {Math.floor(questionRemaining/60)}:{String(questionRemaining%60).padStart(2,'0')}</span>}</div><p className="mb-4 font-bold">{activeQuestion.question_text}</p><div className="grid gap-2 sm:grid-cols-2">{(activeQuestion.options as string[]).map((o,j)=><label key={j} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${answers[activeQuestion.id]===j?'border-indigo-500 bg-indigo-50':'border-slate-200'}`}><input type="radio" name={activeQuestion.id} checked={answers[activeQuestion.id]===j} onChange={()=>setAnswers(v=>({...v,[activeQuestion.id]:j}))}/>{o}</label>)}</div></div>}
+      <div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-slate-500">عند الانتقال للسؤال التالي لن تتمكن من العودة للسابق.</span><button disabled={busy||!activeQuestion} onClick={()=>{if(currentQuestionIndex<questions.length-1){setCurrentQuestionIndex(i=>i+1);setQuestionRemaining(questions[currentQuestionIndex+1]?.time_limit_seconds||0)}else submit()}} className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{busy?'جارٍ الحفظ...':currentQuestionIndex===questions.length-1?'تسليم الاختبار':'السؤال التالي'}</button></div>
     </div>:<div className="grid gap-3 md:grid-cols-2">{quizzes.map(q=><div key={q.id} className={panel}><div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-indigo-600">{q.difficulty}</span><span className="text-xs text-slate-500">{q.duration_minutes} دقيقة</span></div><h3 className="font-black">{q.title}</h3><p className="my-2 text-xs text-slate-500">{q.question_count} سؤال · {q.subject?.name||'مقرر'}</p><button disabled={busy||attempts.some(a=>a.quiz_id===q.id&&a.status!=='voided')} onClick={()=>start(q)} className="mt-2 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{attempts.some(a=>a.quiz_id===q.id&&a.status!=='voided')?'تم أداء هذا الاختبار':'بدء الاختبار'}</button></div>)}</div>}
     <div className={panel}><h3 className="mb-3 font-black">سجل النتائج</h3>{attempts.length===0?<p className="text-sm text-slate-500">لا توجد محاولات بعد.</p>:<div className="space-y-2">{attempts.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><b className="text-sm">{quizzes.find(q=>q.id===a.quiz_id)?.title||'اختبار'}</b><p className="text-xs text-slate-500">{a.review_status==='approved'?'اعتمد المعلم النتيجة':a.status==='in_progress'?'قيد الأداء':'بانتظار مراجعة المعلم'}</p>{a.teacher_feedback&&<p className="mt-1 text-xs text-slate-600">ملاحظة المعلم: {a.teacher_feedback}</p>}</div><b className="text-sm">{a.review_status==='approved'?a.reviewed_score+' / 100':'—'}</b></div>)}</div>}</div>
   </div>;
