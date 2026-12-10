@@ -22,3 +22,17 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
+
+      - name: Production server smoke test
+        run: |
+          NODE_ENV=production PORT=4173 node server.ts > server-smoke.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4173/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/api/health
+          curl -fsS http://127.0.0.1:4173/ > /dev/null
