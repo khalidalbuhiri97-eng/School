@@ -242,3 +242,17 @@ export function LessonCenter({user}:{user:User}) {
   {!lessons.length&&<p className="rounded-2xl border bg-white p-8 text-center text-sm text-slate-400 dark:bg-slate-800">{student?'لا توجد محاضرات منشورة لفصولك حالياً.':'لا توجد محاضرات مسجلة بعد.'}</p>}
  </section>;
 }
+
+export function AccountProfileSettings({user}:{user:User}) {
+ const [profile,setProfile]=useState({fullName:'',phone:'',avatar:'',grade:'',track:''});
+ const [notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false);
+ useEffect(()=>{supabase.from('profiles').select('full_name,phone,avatar_path,grade_level,academic_track').eq('id',user.id).single().then(({data})=>{if(data)setProfile({fullName:data.full_name||'',phone:data.phone||'',avatar:data.avatar_path||'',grade:data.grade_level||'',track:data.academic_track||''})})},[user.id]);
+ const save=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);const {error}=await supabase.rpc('update_own_profile',{p_full_name:profile.fullName,p_phone:profile.phone,p_avatar_path:profile.avatar,p_grade_level:profile.grade,p_academic_track:profile.track});setNotice(error?.message||'تم تحديث بيانات حسابك.');setBusy(false)};
+ return <form dir="rtl" onSubmit={save} className="space-y-4 rounded-2xl border bg-white p-5 dark:border-slate-700 dark:bg-slate-800"><div><h3 className="text-lg font-black">تخصيص الحساب الشخصي</h3><p className="mt-1 text-sm text-slate-500">يمكنك تعديل بياناتك الشخصية دون تغيير دورك أو صلاحياتك.</p></div>
+  {profile.avatar&&<img src={profile.avatar} alt="الصورة الشخصية" className="h-16 w-16 rounded-full border object-cover"/>}
+  <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-bold">الاسم الكامل<input className={field+' mt-1'} required minLength={3} value={profile.fullName} onChange={e=>setProfile(p=>({...p,fullName:e.target.value}))}/></label><label className="text-xs font-bold">رقم الهاتف<input className={field+' mt-1'} value={profile.phone} onChange={e=>setProfile(p=>({...p,phone:e.target.value}))}/></label><label className="text-xs font-bold sm:col-span-2">رابط الصورة الشخصية<input className={field+' mt-1'} type="url" value={profile.avatar} onChange={e=>setProfile(p=>({...p,avatar:e.target.value}))} placeholder="https://..."/></label>
+  {user.role==='student'&&<><label className="text-xs font-bold">الصف الدراسي<input className={field+' mt-1'} value={profile.grade} onChange={e=>setProfile(p=>({...p,grade:e.target.value}))}/></label><label className="text-xs font-bold">المسار الدراسي<input className={field+' mt-1'} value={profile.track} onChange={e=>setProfile(p=>({...p,track:e.target.value}))}/></label></>}</div>
+  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}<button disabled={busy} className={primary}>{busy?'جارٍ الحفظ...':'حفظ بيانات الحساب'}</button>
+ </form>;
+}
