@@ -1,0 +1,97 @@
+alter table public.schools
+  add column if not exists is_listed boolean not null default false,
+  add column if not exists public_description text,
+  add column if not exists city text,
+  add column if not exists website text;
+create index if not exists schools_public_directory_idx on public.schools(is_listed,name) where is_active=true;
+drop policy if exists schools_public_directory_read on public.schools;
+create policy schools_public_directory_read on public.schools for select to authenticated using(is_active=true and is_listed=true);
+drop policy if exists conversations_create_same_school on public.conversations;
+create policy conversations_create_same_school on public.conversations for insert to authenticated with check(school_id=public.current_school_id() and created_by=auth.uid());
+drop policy if exists conversation_members_add_by_creator on public.conversation_members;
+create policy conversation_members_add_by_creator on public.conversation_members for insert to authenticated with check(
+ exists(select 1 from public.conversations c join public.profiles p on p.id=conversation_members.user_id where c.id=conversation_members.conversation_id and c.created_by=auth.uid() and p.school_id=c.school_id and p.is_active=true and coalesce(p.is_suspended,false)=false)
+);
+drop policy if exists lessons_staff_insert on public.lessons;
+create policy lessons_staff_insert on public.lessons for insert to authenticated with check(school_id=public.current_school_id() and teacher_id=auth.uid() and (public.current_app_role() in ('admin','teacher') or public.has_school_permission('manage_lessons')));
+drop policy if exists lessons_staff_update on public.lessons;
+create policy lessons_staff_update on public.lessons for update to authenticated using(school_id=public.current_school_id() and (public.current_app_role() in ('admin','teacher') or public.has_school_permission('manage_lessons'))) with check(school_id=public.current_school_id());
+create table if not exists public.school_contact_requests(
+ id uuid primary key default gen_random_uuid(),
+ from_school_id uuid not null references public.schools(id) on delete cascade,
+ to_school_id uuid not null references public.schools(id) on delete cascade,
+ sender_id uuid not null references public.profiles(id) on delete cascade,
+ subject text not null,message text not null,response text,
+ status text not null default 'new' check(status in ('new','read','replied','closed')),
+ responded_by uuid references public.profiles(id) on delete set null,responded_at timestamptz,
+ created_at timestamptz not null default now(),check(from_school_id<>to_school_id),
+ check(length(trim(subject)) between 3 and 160),check(length(trim(message)) between 5 and 5000)
+);
+create index if not exists school_contact_inbox_idx on public.school_contact_requests(to_school_id,status,created_at desc);
+create index if not exists school_contact_sender_idx on public.school_contact_requests(sender_id,created_at desc);
+alter table public.school_contact_requests enable row level security;
+create policy school_contact_sender_read on public.school_contact_requests for select to authenticated using(sender_id=auth.uid());
+create policy school_contact_sender_insert on public.school_contact_requests for insert to authenticated with check(sender_id=auth.uid() and from_school_id=public.current_school_id() and exists(select 1 from public.schools s where s.id=to_school_id and s.is_active and s.is_listed));
+create policy school_contact_recipient_read on public.school_contact_requests for select to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.school_id=to_school_id and p.role='admin'));
+create policy school_contact_recipient_update on public.school_contact_requests for update to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.school_id=to_school_id and p.role='admin')) with check(exists(select 1 from public.profiles p where p.id=auth.uid() and p.school_id=to_school_id and p.role='admin'));
+create or replace function public.notify_conversation_message() returns trigger language plpgsql security definer set search_path='' as $$
+declare v_school uuid; v_sender text;
+begin
+ select c.school_id into v_school from public.conversations c where c.id=new.conversation_id;
+ select p.full_name into v_sender from public.profiles p where p.id=new.sender_id;
+ insert into public.notifications(school_id,user_id,title,body,notification_type,related_table,related_id)
+ select v_school,cm.user_id,'رسالة جديدة',coalesce(v_sender,'عضو المدرسة')||': '||left(new.body,180),'message','conversations',new.conversation_id
+ from public.conversation_members cm where cm.conversation_id=new.conversation_id and cm.user_id<>new.sender_id;
+ return new;
+end;$$;
+drop trigger if exists messages_notify_members on public.messages;
+create trigger messages_notify_members after insert on public.messages for each row execute function public.notify_conversation_message();
+create or replace function public.notify_published_lesson() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if new.is_published=true and (tg_op='INSERT' or coalesce(old.is_published,false)=false) then
+  insert into public.notifications(school_id,user_id,title,body,notification_type,related_table,related_id)
+  select new.school_id,ce.student_id,'محاضرة جديدة: '||new.title,'أضاف المعلم محاضرة جديدة إلى مقررك. افتح قسم الدروس لمشاهدتها.','lesson','lessons',new.id
+  from public.class_enrollments ce where ce.school_id=new.school_id and ce.class_id=new.class_id;
+ end if;return new;
+end;$$;
+drop trigger if exists lessons_notify_students on public.lessons;
+create trigger lessons_notify_students after insert or update of is_published on public.lessons for each row execute function public.notify_published_lesson();
+create or replace function public.search_school_directory(p_query text default null)
+returns table(school_id uuid,school_name text,city text,address text,website text,description text,class_count bigint,student_count bigint)
+language sql stable security definer set search_path='' as $$
+ select s.id,s.name,s.city,s.address,s.website,s.public_description,
+ (select count(*) from public.classes c where c.school_id=s.id and c.is_active=true),
+ (select count(*) from public.profiles p where p.school_id=s.id and p.role='student' and p.is_active=true and coalesce(p.is_suspended,false)=false)
+ from public.schools s where s.is_active=true and s.is_listed=true
+ and (p_query is null or trim(p_query)='' or s.name ilike '%'||trim(p_query)||'%' or coalesce(s.city,'') ilike '%'||trim(p_query)||'%')
+ order by s.name limit 100;$$;
+revoke all on function public.search_school_directory(text) from public;
+grant execute on function public.search_school_directory(text) to authenticated;
+create or replace function public.set_school_directory_visibility(p_is_listed boolean,p_description text default null,p_city text default null,p_website text default null)
+returns void language plpgsql security definer set search_path='' as $$
+declare v_school uuid;
+begin
+ select p.school_id into v_school from public.profiles p where p.id=auth.uid() and p.role='admin' and p.is_active=true and coalesce(p.is_suspended,false)=false;
+ if v_school is null then raise exception 'صلاحية مدير المدرسة مطلوبة';end if;
+ update public.schools set is_listed=p_is_listed,public_description=nullif(trim(p_description),''),city=nullif(trim(p_city),''),website=nullif(trim(p_website),''),updated_at=now() where id=v_school;
+end;$$;
+revoke all on function public.set_school_directory_visibility(boolean,text,text,text) from public;
+grant execute on function public.set_school_directory_visibility(boolean,text,text,text) to authenticated;
+create or replace function public.list_school_contacts()
+returns table(user_id uuid,full_name text,role text,grade_level text) language sql stable security definer set search_path='' as $$
+ select p.id,p.full_name,p.role,p.grade_level from public.profiles p
+ where p.school_id=public.current_school_id() and p.id<>auth.uid() and p.is_active=true and coalesce(p.is_suspended,false)=false
+ order by p.full_name limit 500;$$;
+revoke all on function public.list_school_contacts() from public;
+grant execute on function public.list_school_contacts() to authenticated;
+create or replace function public.update_school_profile(p_name text,p_address text,p_phone text,p_email text,p_logo_path text)
+returns void language plpgsql security definer set search_path='' as $$
+declare v_school uuid;
+begin
+ select p.school_id into v_school from public.profiles p where p.id=auth.uid() and p.role='admin' and p.is_active=true and coalesce(p.is_suspended,false)=false;
+ if v_school is null then raise exception 'صلاحية مدير المدرسة مطلوبة';end if;
+ if length(trim(coalesce(p_name,'')))<3 then raise exception 'اسم المدرسة غير صالح';end if;
+ update public.schools set name=trim(p_name),address=nullif(trim(p_address),''),phone=nullif(trim(p_phone),''),email=nullif(trim(p_email),''),logo_path=nullif(trim(p_logo_path),''),updated_at=now() where id=v_school;
+end;$$;
+revoke all on function public.update_school_profile(text,text,text,text,text) from public;
+grant execute on function public.update_school_profile(text,text,text,text,text) to authenticated;
