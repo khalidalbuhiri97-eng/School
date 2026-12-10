@@ -480,7 +480,11 @@ export default function App() {
   if (!currentUser) {
     if (invitationToken) return <InvitationFlow token={invitationToken} />;
     return (
-      <div className={`min-h-screen ${darkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-gradient-to-br from-indigo-50 via-slate-50 to-blue-50 text-slate-800'} flex items-center justify-center p-4 font-sans`} dir="rtl">
+      <div className={`app-auth-shell min-h-screen ${darkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-gradient-to-br from-indigo-50 via-slate-50 to-blue-50 text-slate-800'} flex items-center justify-center p-4 font-sans`} dir="rtl">
+        <div className="fixed top-0 inset-x-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur dark:border-slate-700 dark:bg-slate-800/90">
+          <span className="font-black text-indigo-700 dark:text-indigo-300">{platformName}</span>
+          <button type="button" onClick={() => { setAuthMode('login'); document.getElementById('login-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm">تسجيل الدخول</button>
+        </div>
         <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700 p-8">
           <div className="text-center mb-8">
             <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-white shadow-lg mb-4">
@@ -497,7 +501,7 @@ export default function App() {
 
           {authNotice && <div className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
           {authMode === 'login' ? (
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form id="login-form" onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">البريد الإلكتروني أو اسم المستخدم</label>
                 <div className="relative">
