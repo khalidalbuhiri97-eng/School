@@ -6,6 +6,7 @@ import { StudentAcademicPanel, TeacherAcademicPanel } from './RolePanels';
 import { SchoolMessenger, NotificationCenter, SchoolDirectory, SchoolBrandingSettings, StaffAccessManager, LessonCenter, AccountProfileSettings } from './SchoolPortalExtras';
 import { TeacherExamStudio, StudentExamPortal } from './ExamWorkflows';
 import { SchoolTimetable, PlatformLibrary } from './SchoolTimetableLibrary';
+import PlatformAdminDashboard from './PlatformAdminDashboard';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -15,7 +16,7 @@ import {
   FileCheck, Sparkles, MessageSquare, Radio, HardDrive, ShieldCheck, Edit3, Play, Timer, UserCheck, Megaphone, Lock, Mail, UserPlus, TrendingUp, CheckCircle2, BookMarked
 } from 'lucide-react';
 
-type UserRole = 'admin' | 'vice_principal' | 'secretary' | 'academic_supervisor' | 'registrar' | 'teacher' | 'student' | 'parent';
+type UserRole = 'platform_admin' | 'admin' | 'vice_principal' | 'secretary' | 'academic_supervisor' | 'registrar' | 'teacher' | 'student' | 'parent';
 
 interface UserProfile {
   id: string;
@@ -161,7 +162,11 @@ export default function App() {
     if (error) throw error;
     if (!initialProfile) throw new Error('ملف المستخدم غير موجود في قاعدة البيانات.');
     let profile: any = initialProfile;
-    if (!profile.school_id && metadata.school_name) {
+    const { data: platformAdmin, error: platformAdminError } = await supabase.from('platform_admins')
+      .select('user_id').eq('user_id', userId).maybeSingle();
+    if (platformAdminError) throw platformAdminError;
+    const isPlatformAdmin = Boolean(platformAdmin);
+    if (!isPlatformAdmin && !profile.school_id && metadata.school_name) {
       const { error: createError } = await supabase.rpc('create_school_for_current_user', {
         p_school_name: metadata.school_name,
         p_director_name: metadata.full_name || profile.full_name,
@@ -173,8 +178,8 @@ export default function App() {
       if (refreshed.error) throw refreshed.error;
       profile = refreshed.data;
     }
-    if (!profile.is_active || profile.is_suspended) throw new Error('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة.');
-    if (!profile.school_id) throw new Error('هذا الحساب غير مرتبط بمدرسة. اطلب من مدير المدرسة إنشاء الحساب أو أكمل تسجيل المدرسة.');
+    if (!profile.is_active || profile.is_suspended) throw new Error('هذا الحساب موقوف. يرجى مراجعة إدارة النظام أو المدرسة.');
+    if (!isPlatformAdmin && !profile.school_id) throw new Error('هذا الحساب غير مرتبط بمدرسة. اطلب من مدير المدرسة إنشاء الحساب أو أكمل تسجيل المدرسة.');
     let schoolName = '';
     let schoolLogo = '';
     if (profile.school_id) {
@@ -184,11 +189,11 @@ export default function App() {
       schoolLogo = school.logo_path || '';
     }
     const user: UserProfile = {
-      id: profile.id, name: profile.full_name, role: profile.role as UserRole,
-      email: metadata.email || loginEmail, schoolName, schoolLogo, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
+      id: profile.id, name: profile.full_name, role: (isPlatformAdmin ? 'platform_admin' : profile.role) as UserRole,
+      email: metadata.email || loginEmail, schoolName: isPlatformAdmin ? 'إدارة منصة التعليم' : schoolName, schoolLogo, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
     };
     setCurrentUser(user);
-    setActiveTab(user.role === 'student' ? 'student-record' : user.role === 'teacher' ? 'teacher-record' : 'home');
+    setActiveTab(user.role === 'platform_admin' ? 'platform-admin' : user.role === 'student' ? 'student-record' : user.role === 'teacher' ? 'teacher-record' : 'home');
     localStorage.setItem('elearn_auth_user', JSON.stringify(user));
     if (user.role === 'admin') {
       const { data: members } = await supabase.from('profiles').select('id,full_name,role,phone,is_active,is_suspended,created_at').eq('school_id', profile.school_id).order('created_at', { ascending: false });
@@ -580,6 +585,10 @@ export default function App() {
         </div>
       </div>
     );
+  }
+
+  if (currentUser.role === 'platform_admin') {
+    return <PlatformAdminDashboard user={currentUser} />;
   }
 
   return (
