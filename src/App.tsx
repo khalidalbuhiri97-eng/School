@@ -49,6 +49,7 @@ interface Quiz {
   durationMinutes: number;
   questions: Question[];
   createdAt: string;
+  status?: string;
 }
 
 interface ExamResult {
@@ -312,7 +313,7 @@ export default function App() {
       setLearningError('');
       if (activeTab === 'home' || activeTab === 'quizzes') {
         let query = supabase.from('quizzes')
-          .select('id, title, difficulty, duration_minutes, created_at, subjects(name), quiz_questions(id, question_text, options, sort_order)')
+          .select('id, title, difficulty, duration_minutes, status, created_at, subjects(name), quiz_questions(id, question_text, options, sort_order)')
           .eq('school_id', currentUser.schoolId)
           .order('created_at', { ascending: false });
         if (currentUser.role === 'student') {
@@ -335,6 +336,7 @@ export default function App() {
           difficulty: row.difficulty,
           durationMinutes: row.duration_minutes,
           createdAt: new Date(row.created_at).toLocaleDateString('ar'),
+          status: row.status,
           questions: (row.quiz_questions || []).sort((a: any,b: any) => a.sort_order-b.sort_order).map((question: any) => ({
             id: question.id, questionText: question.question_text,
             options: Array.isArray(question.options) ? question.options : [],
@@ -554,6 +556,15 @@ export default function App() {
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const publishQuiz = async (quizId: string) => {
+    const { error } = await supabase.from('quizzes').update({ status: 'published' }).eq('id', quizId).eq('school_id', currentUser?.schoolId || '');
+    if (error) {
+      alert('تعذر نشر الاختبار: ' + error.message);
+      return;
+    }
+    setQuizzes(items => items.map(item => item.id === quizId ? { ...item, status: 'published' } : item));
   };
 
   const startExam = async (quiz: Quiz) => {
@@ -930,15 +941,14 @@ export default function App() {
             <div className="flex flex-col gap-3">
               {quizzes.map((quiz) => (
                 <div key={quiz.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 font-semibold">{quiz.subject}</span>
                     <span className="text-[10px] text-slate-400">المستوى: {quiz.difficulty} · {quiz.durationMinutes} دقائق</span>
+                    <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${quiz.status === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{quiz.status === 'published' ? 'منشور' : 'مسودة'}</span>
                   </div>
                   <div className="text-xs font-bold">{quiz.quizTitle}</div>
-                  {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="w-full py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5">
-                    <Play className="w-4 h-4" />
-                    <span>ابدأ الاختبار الآن</span>
-                  </button>}
+                  {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="w-full py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5"><Play className="w-4 h-4" /><span>ابدأ الاختبار الآن</span></button>}
+                  {currentUser.role === 'admin' && quiz.status !== 'published' && <button onClick={() => publishQuiz(quiz.id)} className="w-full py-2.5 bg-emerald-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5"><CheckCircle className="w-4 h-4"/><span>اعتماد ونشر للطلاب</span></button>}
                 </div>
               ))}
             </div>
