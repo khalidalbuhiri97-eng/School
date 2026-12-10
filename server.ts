@@ -22,7 +22,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     system_name: "High School E-Learning Engine",
     status: 'online',
-    database: 'connected_supabase_ready',
+    database: 'not_checked',
     timestamp: new Date().toISOString()
   });
 });
