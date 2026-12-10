@@ -52,7 +52,7 @@ function AdminAccessCard({record,currentId,onSave,busy}:{record:AdminRecord;curr
 
 export default function PlatformAdminDashboard({user,onLogout}:{user:PlatformUser;onLogout:()=>void}) {
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[loading,setLoading]=useState(true),[notice,setNotice]=useState('');
- const [tab,setTab]=useState<'overview'|'schools'|'users'|'admins'|'activity'|'library'>('overview');
+ const [tab,setTab]=useState<'overview'|'schools'|'users'|'admins'|'activity'|'library'|'settings'>('overview');
  const [query,setQuery]=useState(''),[busyId,setBusyId]=useState(''),[refreshing,setRefreshing]=useState(false);
  const [showSchoolForm,setShowSchoolForm]=useState(false),[showAdminForm,setShowAdminForm]=useState(false);
  const [schoolForm,setSchoolForm]=useState({name:'',city:'',address:'',phone:'',schoolEmail:'',directorName:'',directorEmail:''});
