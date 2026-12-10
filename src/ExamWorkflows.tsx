@@ -240,10 +240,10 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
     const classIds=(enrollments||[]).map((e:any)=>e.class_id);
     const [q,a]=await Promise.all([
       classIds.length ? supabase.from('quizzes').select('id,title,difficulty,duration_minutes,question_count,available_from,available_until,class_id').eq('school_id',profile.school_id).eq('status','published').in('class_id',classIds).order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null}),
-      supabase.from('quiz_attempts').select('id,quiz_id,status,score,auto_score,review_status,reviewed_score,teacher_feedback,submitted_at').eq('student_id',user.id).order('created_at',{ascending:false})
+      supabase.rpc('get_student_quiz_attempts')
     ]);
     const now=Date.now();
-    setQuizzes((q.data||[]).filter((x:any)=>(!x.available_from||new Date(x.available_from).getTime()<=now)&&(!x.available_until||new Date(x.available_until).getTime()>=now)));setAttempts(a.data||[]);
+    setQuizzes((q.data||[]).filter((x:any)=>(!x.available_from||new Date(x.available_from).getTime()<=now)&&(!x.available_until||new Date(x.available_until).getTime()>=now)));setAttempts((a.data||[]).map((x:any)=>({id:x.attempt_id,quiz_id:x.quiz_id,status:x.status,review_status:x.review_status,reviewed_score:x.reviewed_score,teacher_feedback:x.teacher_feedback,submitted_at:x.submitted_at,created_at:x.created_at})));
   },[user.id]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{if(!active||remaining<=0)return;const timer=window.setInterval(()=>setRemaining(v=>Math.max(0,v-1)),1000);return()=>window.clearInterval(timer);},[active,remaining]);
