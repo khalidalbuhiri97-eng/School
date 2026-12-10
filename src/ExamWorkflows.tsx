@@ -5,7 +5,7 @@ import { FileUp, Sparkles, Save, Send, Clock3, ShieldCheck, RefreshCw, Clipboard
 type AppUser = { id: string; name: string; role: string; schoolName: string };
 type GeneratedQuestion = { questionText: string; options: string[]; correctIndex: number; explanation: string; points?: number };
 type QuizRow = { id: string; title: string; status: string; question_count: number; duration_minutes: number; created_at: string };
-type ReviewRow = { id: string; student_id: string; quiz_id: string; score: number | null; auto_score: number | null; status: string; review_status: string; submitted_at: string | null };
+type ReviewRow = { id: string; student_id: string; quiz_id: string; score: number | null; auto_score: number | null; reviewed_score: number | null; status: string; review_status: string; submitted_at: string | null; quiz_title?: string; student_name?: string };
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800';
 const field = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900';
@@ -44,12 +44,10 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     setSubjects(s.data || []); setClasses(c.data || []); setQuizzes(q.data || []);
     const quizIds=(q.data||[]).map((x:any)=>x.id);
     if (quizIds.length) {
-      const { data: attempts } = await supabase.from('quiz_attempts')
-        .select('id,student_id,quiz_id,score,auto_score,status,review_status,submitted_at')
-        .in('quiz_id',quizIds).in('status',['submitted','graded']).order('submitted_at',{ascending:false});
-      setReviews(attempts || []);
-      const ids=[...new Set((attempts||[]).map((a:any)=>a.student_id))];
-      if(ids.length){const {data:names}=await supabase.from('profiles').select('id,full_name').in('id',ids);setStudentNames(Object.fromEntries((names||[]).map((n:any)=>[n.id,n.full_name])));}
+      const { data: attempts } = await supabase.rpc('get_quiz_review_queue',{p_quiz_ids:quizIds});
+      const normalized=(attempts||[]).map((a:any)=>({id:a.attempt_id,student_id:a.student_id,student_name:a.student_name,quiz_id:a.quiz_id,quiz_title:a.quiz_title,score:a.score,auto_score:a.auto_score,reviewed_score:a.reviewed_score,status:a.status,review_status:a.review_status,submitted_at:a.submitted_at}));
+      setReviews(normalized);
+      setStudentNames(Object.fromEntries(normalized.map((a:any)=>[a.student_id,a.student_name])));
     } else { setReviews([]); }
   },[user.id]);
 
@@ -114,11 +112,11 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         const q=draft.questions[i];
         const {data:question,error:questionError}=await supabase.from('quiz_questions').insert({
           quiz_id:quiz.id,question_text:q.questionText,question_type:'single_choice',
-          options:q.options,points:q.points||1,sort_order:i+1,explanation:q.explanation||null
+          options:q.options,points:q.points||1,sort_order:i+1,explanation:null
         }).select('id').single();
         if(questionError||!question)throw questionError||new Error('تعذر حفظ أحد الأسئلة.');
         const {error:keyError}=await supabase.from('quiz_answer_keys').insert({
-          question_id:question.id,correct_option_index:q.correctIndex,updated_at:new Date().toISOString()
+          question_id:question.id,correct_option_index:q.correctIndex,rationale:q.explanation||null,updated_at:new Date().toISOString()
         });
         if(keyError)throw keyError;
       }
@@ -187,7 +185,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     {tab==='review'&&<div className={panel}>
       <h3 className="mb-4 flex items-center gap-2 font-black"><ClipboardCheck className="h-5 w-5 text-indigo-600"/>محاولات الطلاب بانتظار المراجعة</h3>
       {reviews.length===0?<p className="py-8 text-center text-sm text-slate-500">لا توجد محاولات مسلّمة حتى الآن.</p>:<div className="space-y-3">{reviews.map(a=><div key={a.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <div className="flex flex-wrap justify-between gap-2"><div><b>{studentNames[a.student_id]||'طالب'}</b><p className="text-xs text-slate-500">{quizzes.find(q=>q.id===a.quiz_id)?.title||'اختبار'}</p></div><span className={`h-fit rounded-full px-3 py-1 text-xs font-bold ${a.review_status==='approved'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-800'}`}>{a.review_status==='approved'?'معتمد':'بانتظار المراجعة'}</span></div>
+        <div className="flex flex-wrap justify-between gap-2"><div><b>{a.student_name||studentNames[a.student_id]||'طالب'}</b><p className="text-xs text-slate-500">{a.quiz_title||quizzes.find(q=>q.id===a.quiz_id)?.title||'اختبار'}</p></div><span className={`h-fit rounded-full px-3 py-1 text-xs font-bold ${a.review_status==='approved'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-800'}`}>{a.review_status==='approved'?'معتمد':'بانتظار المراجعة'}</span></div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-bold">درجة التصحيح الآلي<input readOnly className={field+' mt-1'} value={a.auto_score??a.score??0}/></label><label className="text-xs font-bold">الدرجة النهائية بعد المراجعة<input type="number" min="0" max="100" className={field+' mt-1'} value={reviewScores[a.id]??String(a.reviewed_score??a.auto_score??a.score??0)} onChange={e=>setReviewScores(v=>({...v,[a.id]:e.target.value}))}/></label></div>
         <label className="mt-3 block text-xs font-bold">ملاحظات المعلم<textarea rows={2} className={field+' mt-1'} value={reviewNotes[a.id]||''} onChange={e=>setReviewNotes(v=>({...v,[a.id]:e.target.value}))} placeholder="ملاحظات أو سبب تعديل الدرجة..."/></label>
         {a.review_status!=='approved'&&<button disabled={busy} onClick={()=>approveAttempt(a)} className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white"><ShieldCheck className="h-4 w-4"/>مراجعة واعتماد الدرجة</button>}
