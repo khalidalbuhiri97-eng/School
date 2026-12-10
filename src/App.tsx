@@ -3,7 +3,7 @@ import { supabase } from './lib/supabase';
 import SchoolOperations from './SchoolOperations';
 import { InvitationCenter, InvitationFlow } from './InvitationFlows';
 import { StudentAcademicPanel, TeacherAcademicPanel } from './RolePanels';
-import { SchoolMessenger, NotificationCenter, SchoolDirectory, SchoolBrandingSettings, StaffAccessManager, LessonCenter } from './SchoolPortalExtras';
+import { SchoolMessenger, NotificationCenter, SchoolDirectory, SchoolBrandingSettings, StaffAccessManager, LessonCenter, AccountProfileSettings } from './SchoolPortalExtras';
 import { TeacherExamStudio, StudentExamPortal } from './ExamWorkflows';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
@@ -887,7 +887,6 @@ export default function App() {
           <div className="space-y-6">
             <InvitationCenter user={currentUser} />
             <StaffAccessManager user={currentUser} />
-            <SchoolBrandingSettings user={currentUser} />
             <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xs">
               <h2 className="text-xl font-black mb-4 flex items-center gap-2">
                 <ShieldCheck className="w-6 h-6 text-indigo-600" />
@@ -943,6 +942,8 @@ export default function App() {
         {activeTab === 'student-record' && currentUser.role === 'student' && <StudentAcademicPanel userId={currentUser.id} name={currentUser.name} schoolName={currentUser.schoolName} grade={currentUser.grade} track={currentUser.track} />}
         {activeTab === 'teacher-record' && currentUser.role === 'teacher' && <TeacherAcademicPanel userId={currentUser.id} name={currentUser.name} schoolName={currentUser.schoolName} />}
         {activeTab === 'settings' && <section className="mx-auto max-w-3xl space-y-5">
+          <AccountProfileSettings user={currentUser} />
+          <SchoolBrandingSettings user={currentUser} />
           <div className="rounded-3xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800"><h2 className="mb-4 text-xl font-black">الملف الشخصي وإعدادات الحساب</h2>
             <div className="flex items-center gap-4 border-b border-slate-100 pb-5 dark:border-slate-700"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700"><User className="h-7 w-7"/></div><div><div className="font-black">{currentUser.name}</div><div className="text-xs text-slate-500">{currentUser.schoolName}</div><div className="mt-1 text-xs font-bold text-indigo-600">{({admin:'مدير المدرسة',vice_principal:'وكيل المدرسة',secretary:'السكرتارية',academic_supervisor:'مشرف أكاديمي',registrar:'مسؤول التسجيل',teacher:'معلم',student:'طالب',parent:'ولي أمر'} as Record<string,string>)[currentUser.role] || currentUser.role}</div></div></div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900"><div className="text-xs text-slate-500">البريد الإلكتروني</div><div className="mt-1 break-all text-sm font-bold">{currentUser.email || 'غير متوفر'}</div></div><div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900"><div className="text-xs text-slate-500">الصف / المستوى</div><div className="mt-1 text-sm font-bold">{currentUser.grade || 'غير محدد'}</div></div><div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900"><div className="text-xs text-slate-500">المسار الدراسي</div><div className="mt-1 text-sm font-bold">{currentUser.track || 'غير محدد'}</div></div><div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900"><div className="text-xs text-slate-500">حالة الحساب</div><div className="mt-1 text-sm font-bold text-emerald-600">نشط</div></div></div>
