@@ -109,16 +109,34 @@ Deno.serve(async (req: Request) => {
         school_name: schoolRows.find((s: any) => s.id === a.school_id)?.name || null,
       }));
       const activeUsers = profiles.filter((p: any) => p.is_active && !p.is_suspended).length;
-      return json({ metrics: {
-        schools: schoolRows.length, active_schools: schoolRows.filter((s: any) => s.is_active).length,
-        inactive_schools: schoolRows.filter((s: any) => !s.is_active).length,
-        users: profiles.length, active_users: activeUsers, suspended_users: profiles.length - activeUsers,
-        students: profiles.filter((p: any) => p.role === "student").length,
-        teachers: profiles.filter((p: any) => p.role === "teacher").length,
-        school_admins: profiles.filter((p: any) => p.role === "admin" && !platformIds.has(p.id)).length,
-        classes: classRows.length, subjects, quizzes, quiz_attempts: attempts, grade_records: grades,
-        announcements, library_items: library, timetable_entries: schedules, platform_admins: platformRows.length,
-      }, schools, users, admins, recent_activity: activity, my_permissions: permissions });
+      const canSeeAnalytics = hasPermission(permissions, "view_analytics");
+      const metrics: Record<string, number> = {};
+      if (canSeeAnalytics || hasPermission(permissions, "manage_schools")) {
+        metrics.schools = schoolRows.length;
+        metrics.active_schools = schoolRows.filter((s: any) => s.is_active).length;
+        metrics.inactive_schools = schoolRows.filter((s: any) => !s.is_active).length;
+      }
+      if (canSeeAnalytics || hasPermission(permissions, "manage_users")) {
+        metrics.users = profiles.length; metrics.active_users = activeUsers; metrics.suspended_users = profiles.length - activeUsers;
+      }
+      if (canSeeAnalytics) {
+        metrics.students = profiles.filter((p: any) => p.role === "student").length;
+        metrics.teachers = profiles.filter((p: any) => p.role === "teacher").length;
+        metrics.school_admins = profiles.filter((p: any) => p.role === "admin" && !platformIds.has(p.id)).length;
+        metrics.classes = classRows.length; metrics.subjects = subjects; metrics.quizzes = quizzes; metrics.quiz_attempts = attempts;
+        metrics.grade_records = grades; metrics.announcements = announcements; metrics.library_items = library;
+        metrics.timetable_entries = schedules; metrics.platform_admins = platformRows.length;
+      } else if (hasPermission(permissions, "manage_platform_admins")) {
+        metrics.platform_admins = platformRows.length;
+      }
+      return json({
+        metrics,
+        schools: (canSeeAnalytics || hasPermission(permissions, "manage_schools")) ? schools : [],
+        users: (canSeeAnalytics || hasPermission(permissions, "manage_users")) ? users : [],
+        admins: hasPermission(permissions, "manage_platform_admins") ? admins : [],
+        recent_activity: canSeeAnalytics ? activity : [],
+        my_permissions: permissions,
+      });
     }
 
     if (action === "create_school") {
