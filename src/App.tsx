@@ -987,7 +987,7 @@ export default function App() {
                   <input required type="email" value={staffEmail} onChange={e=>setStaffEmail(e.target.value)} placeholder="البريد الإلكتروني" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"/>
                   <input required type="password" minLength={8} value={staffPassword} onChange={e=>setStaffPassword(e.target.value)} placeholder="كلمة مرور مؤقتة (8 أحرف على الأقل)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"/>
                   <select value={staffRole} onChange={e=>setStaffRole(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
-                    <option value="vice_principal">وكيل المدرسة</option><option value="secretary">سكرتارية</option><option value="academic_supervisor">مشرف أكاديمي</option><option value="registrar">مسؤول شؤون الطلاب</option><option value="teacher">معلم</option><option value="student">طالب</option>
+                    <option value="vice_principal">وكيل المدرسة</option><option value="secretary">سكرتارية</option><option value="academic_supervisor">مشرف أكاديمي</option><option value="registrar">مسؤول شؤون الطلاب</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option>
                   </select>
                   {['vice_principal','secretary','academic_supervisor','registrar'].includes(staffRole) && <div className="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50 p-4">
                     <div className="mb-3 text-sm font-black text-blue-900">الصلاحيات التي تفوضها لهذا المسؤول</div>
