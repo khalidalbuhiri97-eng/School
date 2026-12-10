@@ -53,7 +53,7 @@ export default function SchoolOperations({user}:{user:{id:string;name:string;rol
   const [budgetAmount,setBudgetAmount]=useState('');
   const [budgetDescription,setBudgetDescription]=useState('');
 
-  const canManage = ['admin','vice_principal','academic_supervisor','registrar','teacher','secretary'].includes(user.role) || Object.values(delegated).some(Boolean);
+  const canManage = ['admin','vice_principal','academic_supervisor','registrar','teacher','secretary'].includes(user.role) || delegated.manage_attendance === true || delegated.approve_grades === true;
   const canAdmin = ['admin','vice_principal','registrar'].includes(user.role) || delegated.manage_classes === true || delegated.manage_students === true;
   const canBudget = ['admin','vice_principal'].includes(user.role);
   const load = async (sid:string) => {
