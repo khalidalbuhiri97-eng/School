@@ -5,7 +5,8 @@
 2. Open **الاختبارات الذكية والتقييم**.
 3. Select the class and subject, choose difficulty, question count and duration, then upload a PDF (maximum 16 MiB) or paste source text.
 4. Generate a draft. The teacher can edit the title, every question, all four options, the correct option and the explanation.
-5. Save as draft or approve and publish. Students only receive published quizzes for classes in which they are enrolled.
+5. Edit generated questions, options, correct answers, explanations and point weights. The teacher can also build an MCQ test manually, add/remove questions, and reopen saved drafts.
+6. Save as draft or approve and publish. Students only receive published quizzes for classes in which they are enrolled.
 
 ## Student workflow
 1. The student sees published quizzes only for their current class enrollments and active availability window.
