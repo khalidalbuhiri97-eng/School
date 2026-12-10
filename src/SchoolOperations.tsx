@@ -69,7 +69,7 @@ export default function SchoolOperations({user}:{user:{id:string;name:string;rol
     setAttendance(a.data||[]);setGrades(g.data||[]);setSchedules(sc.data||[]);setAssignments(ass.data||[]);setBudget(b.data||[]);
   };
   useEffect(()=>{(async()=>{try{const p=await supabase.from('profiles').select('school_id').eq('id',user.id).single();if(p.error)throw p.error;if(!p.data.school_id)throw new Error('الحساب غير مرتبط بمدرسة.');setSchoolId(p.data.school_id);await load(p.data.school_id);}catch(e){setNotice(e instanceof Error?e.message:'تعذر تحميل بيانات المدرسة');}})();},[user.id]);
-  const run = async (action:()=>Promise<any>, success:string) => {setBusy(true);setNotice('');try{const r=await action();if(r?.error)throw r.error;await load(schoolId);setNotice(success);}catch(e){setNotice(e instanceof Error?e.message:'تعذر تنفيذ العملية');}finally{setBusy(false);}};
+  const run = async (action:()=>any, success:string) => {setBusy(true);setNotice('');try{const r=await action();if(r?.error)throw r.error;await load(schoolId);setNotice(success);}catch(e){setNotice(e instanceof Error?e.message:'تعذر تنفيذ العملية');}finally{setBusy(false);}};
   const totals = useMemo(()=>({students:students.length,classes:classes.length,subjects:subjects.length,absent:attendance.filter(x=>x.status==='absent').length}),[students,classes,subjects,attendance]);
   const title = modules.find(x=>x.key===tab)?.label||'إدارة المدرسة';
   return <section className="space-y-5" dir="rtl">
