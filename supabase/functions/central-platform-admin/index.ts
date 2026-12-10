@@ -23,6 +23,18 @@ const count = async (client: any, table: string, filters: Record<string, unknown
   if (error) throw error;
   return n || 0;
 };
+const fetchAll = async (client: any, table: string, columns: string, orderBy?: string) => {
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    let query = client.from(table).select(columns).range(from, from + 999);
+    if (orderBy) query = query.order(orderBy, { ascending: false });
+    const { data, error } = await query;
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: rows, error: null };
+};
 const audit = async (admin: any, actorId: string, action: string, table: string, entityId: string | null, schoolId: string | null, metadata: Record<string, unknown> = {}) => {
   const { error } = await admin.from("audit_logs").insert({
     actor_id: actorId, action, entity_table: table, entity_id: entityId, school_id: schoolId, metadata,
@@ -70,10 +82,10 @@ Deno.serve(async (req: Request) => {
 
     if (action === "snapshot") {
       const [schoolR, profilesR, classesR, platformR, activitiesR, subjects, quizzes, attempts, grades, announcements, library, schedules] = await Promise.all([
-        admin.from("schools").select("id,name,city,address,phone,email,is_active,is_listed,created_at").order("created_at", { ascending: false }),
-        admin.from("profiles").select("id,full_name,role,school_id,phone,is_active,is_suspended,created_at").order("created_at", { ascending: false }).limit(10000),
-        admin.from("classes").select("id,school_id"),
-        admin.from("platform_admins").select("user_id,permissions,is_active,note,created_at,created_by,updated_at").order("created_at", { ascending: false }),
+        fetchAll(admin, "schools", "id,name,city,address,phone,email,is_active,is_listed,created_at", "created_at"),
+        fetchAll(admin, "profiles", "id,full_name,role,school_id,phone,is_active,is_suspended,created_at", "created_at"),
+        fetchAll(admin, "classes", "id,school_id"),
+        fetchAll(admin, "platform_admins", "user_id,permissions,is_active,note,created_at,created_by,updated_at", "created_at"),
         admin.from("audit_logs").select("id,school_id,actor_id,action,entity_table,entity_id,metadata,created_at").order("created_at", { ascending: false }).limit(30),
         count(admin, "subjects"), count(admin, "quizzes"), count(admin, "quiz_attempts"), count(admin, "grade_records"),
         count(admin, "announcements"), count(admin, "learning_library_items"), count(admin, "class_schedules"),
