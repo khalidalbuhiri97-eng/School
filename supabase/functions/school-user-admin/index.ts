@@ -156,7 +156,7 @@ Deno.serve(async (req: Request) => {
       const permissions = body.permissions && typeof body.permissions === "object" ? body.permissions : {};
       if (!targetId || targetId === caller.id) return json({ error: "حدد حساباً صالحاً." }, 400);
       const { data: target } = await admin.from("profiles").select("id,role,school_id").eq("id", targetId).maybeSingle();
-      if (!target || target.school_id !== manager.school_id || target.role === "admin") return json({ error: "الحساب غير تابع لهذه المدرسة أو لا يمكن تعديل صلاحياته." }, 403);
+      if (!target || target.school_id !== manager.school_id || target.role === "admin" || (!staffRoles.has(target.role) && target.role !== "teacher")) return json({ error: "التفويض الإداري يقتصر على حسابات الموظفين والمعلمين، ولا يطبق على الطلاب أو أولياء الأمور." }, 403);
       const allowed = ["manage_classes","manage_staff","manage_students","view_students","view_grades","approve_grades","view_attendance","manage_attendance","manage_lessons","manage_announcements","manage_messages","manage_notifications","manage_school_profile"];
       const safePermissions: Record<string,boolean> = {};
       for (const key of allowed) safePermissions[key] = permissions[key] === true;
