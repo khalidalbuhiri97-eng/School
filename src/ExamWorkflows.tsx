@@ -112,6 +112,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     if(!classId||!subjectId){setNotice('اختر الفصل والمقرر قبل حفظ الاختبار حتى يصل إلى طلابه فقط.');return;}
     setBusy(true);setNotice('');
     try{
+      if(availableFrom&&availableUntil&&new Date(availableUntil)<=new Date(availableFrom))throw new Error('وقت انتهاء الاختبار يجب أن يكون بعد وقت بدايته.');
       if(draft.questions.some(q=>!q.questionText.trim()||q.options.length!==4||q.options.some(o=>!o.trim())||q.correctIndex<0||q.correctIndex>3)) throw new Error('راجع الأسئلة: يجب أن يحتوي كل سؤال على أربعة خيارات وإجابة صحيحة واحدة.');
       let sourcePath:string|null=null;
       if(file){
@@ -131,8 +132,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         const {error:deleteError}=await supabase.from('quiz_questions').delete().eq('quiz_id',quizId);
         if(deleteError)throw deleteError;
       }else{
-        if(availableFrom&&availableUntil&&new Date(availableUntil)<=new Date(availableFrom))throw new Error('وقت انتهاء الاختبار يجب أن يكون بعد وقت بدايته.');
-      const {data:quiz,error}=await supabase.from('quizzes').insert({
+        const {data:quiz,error}=await supabase.from('quizzes').insert({
           school_id:schoolId,created_by:user.id,title:draft.title,description:topic||null,
           subject_id:subjectId,class_id:classId,difficulty,duration_minutes:duration,
           available_from:availableFrom?new Date(availableFrom).toISOString():null,available_until:availableUntil?new Date(availableUntil).toISOString():null,
@@ -207,6 +207,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     setBusy(true);setNotice('');
     try{
       const finalScore=Number(reviewScores[a.id]??a.auto_score??a.score??0);
+      if(!Number.isFinite(finalScore)||finalScore<0||finalScore>100)throw new Error('أدخل درجة نهائية بين صفر و100.');
       const {error}=await supabase.rpc('review_quiz_attempt',{p_attempt_id:a.id,p_final_score:finalScore,p_feedback:reviewNotes[a.id]||null});
       if(error)throw error;
       setNotice('تم اعتماد النتيجة وتسجيلها في سجل الطالب وإرسال إشعار له.');
@@ -214,6 +215,8 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     }catch(err:any){setNotice(err.message||'تعذر اعتماد النتيجة.');}
     finally{setBusy(false);}
   };
+
+  const totalDraftPoints=draft?.questions.reduce((sum,q)=>sum+(Number(q.points)||0),0)||0;
 
   return <div className="space-y-5" dir="rtl">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -247,7 +250,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       </form>
     </div>}
     {tab==='create'&&user.role!=='academic_supervisor'&&draft&&<div className={panel}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black">{editingQuizId?'تحرير مسودة الاختبار':'مراجعة المسودة قبل النشر'}</h3><p className="text-xs text-slate-500">تحقق من صحة كل سؤال والإجابة والتفسير. مفاتيح الإجابة مخفية عن الطلاب.</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">مسودة غير منشورة</span></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black">{editingQuizId?'تحرير مسودة الاختبار':'مراجعة المسودة قبل النشر'}</h3><p className="text-xs text-slate-500">تحقق من صحة كل سؤال والإجابة والتفسير. مفاتيح الإجابة مخفية عن الطلاب. مجموع درجات الاختبار: <b>{totalDraftPoints}</b></p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">مسودة غير منشورة</span></div>
       <label className="mb-4 block text-sm font-bold">عنوان الاختبار<input className={field+' mt-1'} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
       <button type="button" onClick={addQuestion} className="mb-4 rounded-xl border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">+ إضافة سؤال</button>
       <div className="space-y-4">{draft.questions.map((q,i)=><div key={i} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
