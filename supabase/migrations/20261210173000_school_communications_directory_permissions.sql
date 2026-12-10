@@ -245,3 +245,18 @@ begin
 end;$$;
 revoke all on function public.update_own_profile(text,text,text,text,text) from public,anon;
 grant execute on function public.update_own_profile(text,text,text,text,text) to authenticated;
+
+alter table public.school_contact_requests add column if not exists from_school_name text;
+create or replace function public.notify_school_contact_request() returns trigger language plpgsql security definer set search_path='' as $$
+declare v_manager uuid; v_school_name text;
+begin
+ if tg_op='INSERT' then
+  select p.id into v_manager from public.profiles p where p.school_id=new.to_school_id and p.role='admin' and p.is_active=true and coalesce(p.is_suspended,false)=false limit 1;
+  select s.name into v_school_name from public.schools s where s.id=new.from_school_id;
+  update public.school_contact_requests set from_school_name=v_school_name where id=new.id;
+  if v_manager is not null then insert into public.notifications(school_id,user_id,title,body,notification_type,related_table,related_id) values(new.to_school_id,v_manager,'رسالة من مدرسة أخرى',coalesce(v_school_name,'مدرسة')||': '||new.subject,'school_contact','school_contact_requests',new.id);end if;
+ elsif tg_op='UPDATE' and new.response is distinct from old.response and new.response is not null then
+  insert into public.notifications(school_id,user_id,title,body,notification_type,related_table,related_id) values(new.from_school_id,new.sender_id,'رد من إدارة المدرسة',left(new.response,240),'school_contact_reply','school_contact_requests',new.id);
+ end if;return new;
+end;$$;
+revoke all on function public.notify_school_contact_request() from public,anon,authenticated;
