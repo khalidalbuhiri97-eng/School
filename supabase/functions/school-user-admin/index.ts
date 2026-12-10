@@ -28,11 +28,33 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: manager, error: managerError } = await admin.from("profiles").select("school_id, role, is_active").eq("id", caller.id).single();
-    if (managerError || manager.role !== "admin" || !manager.school_id || manager.is_active !== true) {
+    if (managerError || !manager || manager.role !== "admin" || !manager.school_id || manager.is_active !== true) {
       return new Response(JSON.stringify({ error: "Only an active school director can create school accounts" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const body = await req.json();
+    if (body.action === "set_status") {
+      const targetId = String(body.userId || "");
+      const suspended = body.suspended === true;
+      const reason = String(body.reason || "").trim();
+      if (!targetId || targetId === caller.id) {
+        return new Response(JSON.stringify({ error: "Invalid account selected" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: target, error: targetError } = await admin.from("profiles")
+        .select("id,school_id,role").eq("id", targetId).single();
+      if (targetError || !target || target.school_id !== manager.school_id || target.role === "admin") {
+        return new Response(JSON.stringify({ error: "Account is outside this school or cannot be suspended" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { error: statusError } = await admin.from("profiles").update({
+        is_suspended: suspended,
+        is_active: !suspended,
+        suspension_reason: suspended ? (reason || "قرار إداري") : null,
+        suspended_until: null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", targetId).eq("school_id", manager.school_id);
+      if (statusError) throw statusError;
+      return new Response(JSON.stringify({ success: true, suspended }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     const fullName = String(body.fullName || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
