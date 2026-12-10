@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { supabase } from './lib/supabase';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -8,7 +9,7 @@ import {
   FileCheck, Sparkles, MessageSquare, Radio, HardDrive, ShieldCheck, Edit3, Play, Timer, UserCheck, Megaphone, Lock, Mail, UserPlus, TrendingUp, CheckCircle2, BookMarked
 } from 'lucide-react';
 
-type UserRole = 'admin' | 'teacher' | 'student' | 'parent';
+type UserRole = 'admin' | 'vice_principal' | 'secretary' | 'academic_supervisor' | 'registrar' | 'teacher' | 'student' | 'parent';
 
 interface UserProfile {
   id: string;
@@ -97,7 +98,16 @@ export default function App() {
   const [registerName, setRegisterName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
-  const [registerRole, setRegisterRole] = useState<UserRole>('student');
+  const [registerSchoolName, setRegisterSchoolName] = useState('');
+  const [registerSchoolAddress, setRegisterSchoolAddress] = useState('');
+  const [registerSchoolPhone, setRegisterSchoolPhone] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [staffMembers, setStaffMembers] = useState<any[]>([]);
+  const [staffName, setStaffName] = useState('');
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [staffRole, setStaffRole] = useState('teacher');
+  const [staffBusy, setStaffBusy] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [darkMode, setDarkMode] = useState<boolean>(false);
@@ -174,48 +184,120 @@ export default function App() {
   ]);
   const [newMessageText, setNewMessageText] = useState('');
 
-  // Handle Login
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const nameMap: Record<UserRole, string> = {
-      admin: 'د. عبدالله الشمري (مدير المدرسة)',
-      teacher: 'أ. فاطمة العمري (معلمة الرياضيات)',
-      student: 'محمد خالد العتيبي (طالب)',
-      parent: 'خالد العتيبي (ولي أمر)'
-    };
+  // Authenticate users through Supabase; role is always loaded from the protected profile row.
+  const loadAuthenticatedProfile = async (userId: string, metadata: any = {}) => {
+    let { data: profile, error } = await supabase.from('profiles')
+      .select('id,full_name,role,school_id,is_active,is_suspended')
+      .eq('id', userId).maybeSingle();
+    if (error) throw error;
+    if (!profile) throw new Error('ملف المستخدم غير موجود في قاعدة البيانات.');
+    if (!profile.school_id && metadata.school_name) {
+      const { error: createError } = await supabase.rpc('create_school_for_current_user', {
+        p_school_name: metadata.school_name,
+        p_director_name: metadata.full_name || profile.full_name,
+        p_address: metadata.school_address || null,
+        p_phone: metadata.school_phone || null
+      });
+      if (createError) throw createError;
+      const refreshed = await supabase.from('profiles').select('id,full_name,role,school_id,is_active,is_suspended').eq('id', userId).single();
+      if (refreshed.error) throw refreshed.error;
+      profile = refreshed.data;
+    }
+    if (!profile.is_active || profile.is_suspended) throw new Error('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة.');
+    let schoolName = '';
+    if (profile.school_id) {
+      const { data: school, error: schoolError } = await supabase.from('schools').select('name').eq('id', profile.school_id).single();
+      if (schoolError) throw schoolError;
+      schoolName = school.name;
+    }
     const user: UserProfile = {
-      id: 'usr-' + Date.now(),
-      name: nameMap[loginRole] || loginEmail,
-      role: loginRole,
-      email: loginEmail || 'user@school.edu.sa',
-      schoolName: 'مدرسة الملك فهد الثانوية النموذجية',
-      grade: 'الصف الثالث الثانوي',
-      track: 'مسار علوم الحاسب والهندسة',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
+      id: profile.id, name: profile.full_name, role: profile.role as UserRole,
+      email: metadata.email || loginEmail, schoolName, grade: '', track: '', avatar: ''
     };
     setCurrentUser(user);
     localStorage.setItem('elearn_auth_user', JSON.stringify(user));
+    if (user.role === 'admin') {
+      const { data: members } = await supabase.from('profiles').select('id,full_name,role,phone,is_active,is_suspended,created_at').eq('school_id', profile.school_id).order('created_at', { ascending: false });
+      setStaffMembers(members || []);
+    }
   };
 
-  // Handle Register
-  const handleRegister = (e: React.FormEvent) => {
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!mounted || !data.session?.user) return;
+      try { await loadAuthenticatedProfile(data.session.user.id, data.session.user.user_metadata); }
+      catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر استعادة الحساب'); }
+    }).finally(() => { if (mounted) setAuthMode('login'); });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) { setCurrentUser(null); localStorage.removeItem('elearn_auth_user'); return; }
+      window.setTimeout(() => {
+        if (mounted) loadAuthenticatedProfile(session.user.id, session.user.user_metadata).catch(error => setAuthNotice(error.message));
+      }, 0);
+    });
+    return () => { mounted = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!registerName) return;
-    const user: UserProfile = {
-      id: 'usr-' + Date.now(),
-      name: registerName,
-      role: registerRole,
-      email: registerEmail || 'newuser@school.edu.sa',
-      schoolName: 'مدرسة الملك فهد الثانوية النموذجية',
-      grade: 'الصف الثالث الثانوي',
-      track: 'المسار العام',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
-    };
-    setCurrentUser(user);
-    localStorage.setItem('elearn_auth_user', JSON.stringify(user));
+    setAuthNotice('');
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword });
+      if (error) throw error;
+      if (!data.user) throw new Error('تعذر التحقق من الحساب');
+      await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
+    } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'فشل تسجيل الدخول'); }
   };
 
-  const handleLogout = () => {
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthNotice('');
+    if (registerRole !== 'admin') {
+      setAuthNotice('إنشاء حسابات الموظفين والطلاب متاح لمدير المدرسة من داخل لوحة الإدارة فقط.');
+      return;
+    }
+    if (registerSchoolName.trim().length < 3) {
+      setAuthNotice('يرجى إدخال اسم المدرسة بشكل صحيح.');
+      return;
+    }
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: registerEmail.trim(), password: registerPassword,
+        options: { data: {
+          full_name: registerName.trim(), school_name: registerSchoolName.trim(),
+          school_address: registerSchoolAddress.trim(), school_phone: registerSchoolPhone.trim()
+        } }
+      });
+      if (error) throw error;
+      if (data.session && data.user) {
+        await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
+        setAuthNotice('تم إنشاء حساب مدير المدرسة وإنشاء المدرسة بنجاح.');
+      } else {
+        setAuthMode('login');
+        setAuthNotice('تم إنشاء الحساب. فعّل بريدك الإلكتروني ثم سجّل الدخول لإكمال إنشاء المدرسة تلقائياً.');
+      }
+    } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر إنشاء الحساب'); }
+  };
+
+  const createSchoolStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStaffBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('school-user-admin', {
+        body: { fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole, permissions: {} }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setAuthNotice('تم إنشاء الحساب وربطه بالمدرسة بنجاح.');
+      setStaffName(''); setStaffEmail(''); setStaffPassword('');
+      const { data: members } = await supabase.from('profiles').select('id,full_name,role,phone,is_active,is_suspended,created_at').eq('school_id', (await supabase.from('profiles').select('school_id').eq('id', currentUser?.id).single()).data?.school_id);
+      setStaffMembers(members || []);
+    } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر إنشاء الحساب'); }
+    finally { setStaffBusy(false); }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     setCurrentUser(null);
     localStorage.removeItem('elearn_auth_user');
   };
