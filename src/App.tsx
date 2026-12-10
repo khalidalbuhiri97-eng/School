@@ -3,6 +3,7 @@ import { supabase } from './lib/supabase';
 import SchoolOperations from './SchoolOperations';
 import { InvitationCenter, InvitationFlow } from './InvitationFlows';
 import { StudentAcademicPanel, TeacherAcademicPanel } from './RolePanels';
+import { SchoolMessenger, NotificationCenter, SchoolDirectory, SchoolBrandingSettings, StaffAccessManager, LessonCenter } from './SchoolPortalExtras';
 import { TeacherExamStudio, StudentExamPortal } from './ExamWorkflows';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
@@ -112,6 +113,7 @@ export default function App() {
   const [staffBusy, setStaffBusy] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [showAiQuizModal, setShowAiQuizModal] = useState<boolean>(false);
   const [showPrincipalWordModal, setShowPrincipalWordModal] = useState<boolean>(false);
@@ -189,6 +191,21 @@ export default function App() {
       setStaffMembers(members || []);
     }
   };
+
+  useEffect(() => {
+    if (!currentUser) { setUnreadNotifications(0); return; }
+    let alive = true;
+    const refresh = async () => {
+      const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', currentUser.id).is('read_at', null);
+      if (alive) setUnreadNotifications(count || 0);
+    };
+    refresh();
+    const channel = supabase.channel('nav-notifications-' + currentUser.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + currentUser.id }, () => refresh())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + currentUser.id }, () => refresh())
+      .subscribe();
+    return () => { alive = false; supabase.removeChannel(channel); };
+  }, [currentUser?.id]);
 
   useEffect(() => {
     let mounted = true;
@@ -604,12 +621,15 @@ export default function App() {
             الاختبارات الذكية والتقييم
           </button>
           <button
-            onClick={() => setActiveTab('chat')}
+            onClick={() => setActiveTab('messages')}
             className={`side-nav-item px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'chat' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
           >
             <MessageSquare className="w-4 h-4" />
-            نقاش الفصل والمجتمع
+            المراسلات الفورية
           </button>
+          <button onClick={() => setActiveTab('notifications')} className="side-nav-item"><Bell className="h-4 w-4"/><span className="flex-1 text-right">الإشعارات</span>{unreadNotifications>0&&<span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] text-white">{unreadNotifications>99?'99+':unreadNotifications}</span>}</button>
+          {currentUser.role === 'admin' && <button onClick={() => setActiveTab('school-directory')} className="side-nav-item"><Building2 className="h-4 w-4"/>دليل المدارس والتواصل</button>}
+          <button onClick={() => setActiveTab('lesson-center')} className="side-nav-item"><Video className="h-4 w-4"/>المحاضرات والروابط</button>
           {['admin','vice_principal','secretary','academic_supervisor','registrar','teacher'].includes(currentUser.role) && (
             <button
               onClick={() => setActiveTab('operations')}
@@ -866,6 +886,8 @@ export default function App() {
         {activeTab === 'admin' && currentUser.role === 'admin' && (
           <div className="space-y-6">
             <InvitationCenter user={currentUser} />
+            <StaffAccessManager user={currentUser} />
+            <SchoolBrandingSettings user={currentUser} />
             <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xs">
               <h2 className="text-xl font-black mb-4 flex items-center gap-2">
                 <ShieldCheck className="w-6 h-6 text-indigo-600" />
@@ -914,6 +936,10 @@ export default function App() {
           </div>
         )}
         {activeTab === 'operations' && <SchoolOperations user={currentUser} />}
+        {activeTab === 'messages' && <SchoolMessenger user={currentUser} />}
+        {activeTab === 'notifications' && <NotificationCenter user={currentUser} />}
+        {activeTab === 'school-directory' && currentUser.role === 'admin' && <SchoolDirectory user={currentUser} />}
+        {activeTab === 'lesson-center' && <LessonCenter user={currentUser} />}
         {activeTab === 'student-record' && currentUser.role === 'student' && <StudentAcademicPanel userId={currentUser.id} name={currentUser.name} schoolName={currentUser.schoolName} grade={currentUser.grade} track={currentUser.track} />}
         {activeTab === 'teacher-record' && currentUser.role === 'teacher' && <TeacherAcademicPanel userId={currentUser.id} name={currentUser.name} schoolName={currentUser.schoolName} />}
         {activeTab === 'settings' && <section className="mx-auto max-w-3xl space-y-5">
