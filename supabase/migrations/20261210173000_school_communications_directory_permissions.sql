@@ -235,3 +235,13 @@ drop policy if exists profiles_admin_read_school on public.profiles;
 create policy profiles_admin_read_school on public.profiles for select to authenticated using (
  school_id=public.current_school_id() and (public.current_app_role()='admin' or public.has_school_permission('manage_staff') or public.has_school_permission('manage_students') or public.has_school_permission('view_students') or public.has_school_permission('manage_attendance') or public.has_school_permission('view_attendance'))
 );
+
+create or replace function public.update_own_profile(p_full_name text,p_phone text default null,p_avatar_path text default null,p_grade_level text default null,p_academic_track text default null)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'يجب تسجيل الدخول';end if;
+ if length(trim(coalesce(p_full_name,'')))<3 then raise exception 'الاسم يجب أن يتكون من ثلاثة أحرف على الأقل';end if;
+ update public.profiles set full_name=trim(p_full_name),phone=nullif(trim(p_phone),''),avatar_path=nullif(trim(p_avatar_path),''),updated_at=now() where id=auth.uid();
+end;$$;
+revoke all on function public.update_own_profile(text,text,text,text,text) from public,anon;
+grant execute on function public.update_own_profile(text,text,text,text,text) to authenticated;
