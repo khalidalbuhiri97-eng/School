@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { supabase } from './lib/supabase';
 import { FileUp, Sparkles, Save, Send, Clock3, ShieldCheck, RefreshCw, ClipboardCheck, BookOpen, AlertCircle } from 'lucide-react';
 
@@ -105,7 +105,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   };
   const addQuestion=()=>setDraft(old=>old?({...old,questions:[...old.questions,{questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1,timeLimitSeconds:null}]}):old);
   const removeQuestion=(index:number)=>setDraft(old=>old?({...old,questions:old.questions.filter((_,i)=>i!==index)}):old);
-  const startManualDraft=()=>{setEditingQuizId(null);setDraftGeneratedByAI(false);setDraft({title:topic||'اختبار جديد',questions:Array.from({length:5},()=>({questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1}))});setNotice('أكمل الأسئلة وحدد الإجابة الصحيحة ثم احفظ الاختبار كمسودة أو انشره بعد المراجعة.');};
+  const startManualDraft=()=>{setEditingQuizId(null);setDraftGeneratedByAI(false);setDraft({title:topic||'اختبار جديد',questions:Array.from({length:5},()=>({questionText:'',options:['','','',''],correctIndex:0,explanation:'',points:1,timeLimitSeconds:null}))});setNotice('أكمل الأسئلة وحدد الإجابة الصحيحة ثم احفظ الاختبار كمسودة أو انشره بعد المراجعة.');};
 
   const saveDraft=async(publish:boolean)=>{
     if(!draft||!schoolId)return;
@@ -292,6 +292,7 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
   const [questionRemaining,setQuestionRemaining]=useState(0);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
+  const submitInFlight=useRef(false);
 
   const load=useCallback(async()=>{
     const {data:profile}=await supabase.from('profiles').select('school_id').eq('id',user.id).single();
@@ -324,7 +325,8 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
     finally{setBusy(false);}
   };
   const submit=async()=>{
-    if(!active||busy)return;
+    if(!active||busy||submitInFlight.current)return;
+    submitInFlight.current=true;
     setBusy(true);
     try{
       const payload=questions.map(q=>({question_id:q.id,selected_option:answers[q.id]??-1}));
