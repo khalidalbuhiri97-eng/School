@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './lib/supabase';
+import SchoolOperations from './SchoolOperations';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -648,6 +649,15 @@ export default function App() {
             <MessageSquare className="w-4 h-4" />
             نقاش الفصل والمجتمع
           </button>
+          {['admin','vice_principal','secretary','academic_supervisor','registrar','teacher'].includes(currentUser.role) && (
+            <button
+              onClick={() => setActiveTab('operations')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'operations' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+            >
+              <Building2 className="w-4 h-4" />
+              إدارة المدرسة الشاملة
+            </button>
+          )}
           {currentUser.role === 'admin' && (
             <button
               onClick={() => setActiveTab('admin')}
@@ -1038,6 +1048,7 @@ export default function App() {
             </div>
           </div>
         )}
+        {activeTab === 'operations' && <SchoolOperations user={currentUser} />}
       </main>
 
       {/* AI QUIZ GENERATOR MODAL */}
