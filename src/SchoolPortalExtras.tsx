@@ -155,7 +155,7 @@ const delegatedOptions: [string,string][] = [
  ['manage_students','إدارة سجلات الطلاب'],['view_students','عرض بيانات الطلاب'],
  ['view_grades','عرض الدرجات'],['approve_grades','مراجعة واعتماد الدرجات'],
  ['view_attendance','عرض سجل الحضور'],['manage_attendance','تسجيل وتعديل الحضور'],
- ['manage_lessons','إدارة المحاضرات والروابط'],['manage_announcements','إدارة الإعلانات'],
+ ['manage_lessons','إدارة المحاضرات والروابط'],['manage_schedule','إدارة الجدول المدرسي'],['manage_announcements','إدارة الإعلانات'],
  ['manage_messages','إدارة المراسلات'],['manage_notifications','إرسال الإشعارات'],
  ['manage_school_profile','تعديل إعدادات المدرسة']
 ];
