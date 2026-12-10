@@ -64,7 +64,9 @@ export default function SchoolOperations({user}:{user:{id:string;name:string;rol
       supabase.from('grade_records').select('id,assessment_name,score,max_score,created_at,student:profiles!grade_records_student_id_fkey(full_name),subject:subjects(name)').eq('school_id',sid).order('created_at',{ascending:false}).limit(100),
       supabase.from('class_schedules').select('id,weekday,period_number,starts_at,ends_at,room,class:classes(name),subject:subjects(name),teacher:profiles!class_schedules_teacher_id_fkey(full_name)').eq('school_id',sid).order('weekday').order('period_number'),
       supabase.from('assignments').select('id,title,due_at,is_published,class:classes(name),subject:subjects(name)').eq('school_id',sid).order('created_at',{ascending:false}),
-      supabase.from('school_budget_entries').select('id,entry_type,category,description,amount,entry_date').eq('school_id',sid).order('entry_date',{ascending:false}).limit(100)
+      supabase.from('school_budget_entries').select('id,entry_type,category,description,amount,entry_date').eq('school_id',sid).order('entry_date',{ascending:false}).limit(100),
+      supabase.from('class_enrollments').select('id,academic_year,class:classes(name),student:profiles!class_enrollments_student_id_fkey(full_name)').eq('school_id',sid).order('enrolled_at',{ascending:false}),
+      supabase.from('teacher_assignments').select('id,class:classes(name),subject:subjects(name),teacher:profiles!teacher_assignments_teacher_id_fkey(full_name)').eq('school_id',sid).order('created_at',{ascending:false})
     ]);
     for (const x of [c,s,st,t,a,g,sc,ass,b,enr,ta]) if(x.error) throw x.error;
     setClasses(c.data||[]);setSubjects(s.data||[]);setStudents(st.data||[]);setTeachers(t.data||[]);
