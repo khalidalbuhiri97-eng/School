@@ -937,12 +937,14 @@ export default function App() {
                 <span className="text-xs text-indigo-200">{currentUser.name}</span>
               </div>
               <h2 className="text-lg font-bold mb-1">
-                {currentUser.role === 'admin' ? 'نظام الإدارة الاحترافي 🏛️' : 'نظام سُلو الذكي للاختبارات 🤖'}
+                {currentUser.role === 'admin' ? 'لوحة الإدارة المدرسية' : currentUser.role === 'teacher' ? 'مساحة المعلم التعليمية' : 'مساحتك التعليمية في سُلو'}
               </h2>
               <p className="text-xs text-indigo-100 leading-relaxed mb-4">
                 {currentUser.role === 'admin'
-                  ? 'بصفتك مدير المدرسة، قم بإنشاء المقررات الدراسية واعتماد الأساتذة وتوجيه المنظومة التعليمية.'
-                  : 'رفع ملفات PDF وتوليد اختبارات MCQ بالذكاء الاصطناعي مع حل مشكلة التنزيل والتصحيح الفوري.'}
+                  ? 'أدر المقررات والميزانية والمعلمين، وتابع سير العمل التعليمي من لوحة واحدة.'
+                  : currentUser.role === 'teacher'
+                    ? 'أنشئ الاختبارات وراجع المحتوى التعليمي وتابع أداء طلابك.'
+                    : 'تابع دروسك واختباراتك ونتائجك، وتواصل مع مجتمع مدرستك من مكان واحد.'}
               </p>
 
               {(currentUser.role === 'teacher' || currentUser.role === 'admin') && (
