@@ -766,6 +766,14 @@ export default function App() {
               )}
             </div>
 
+            {currentUser.role === 'student' && (
+              <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mb-3"><FileCheck className="w-4 h-4"/></div><p className="text-xs text-slate-500">الاختبارات المتاحة</p><p className="text-2xl font-extrabold mt-1">{quizzes.length}</p></div>
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center mb-3"><BookOpen className="w-4 h-4"/></div><p className="text-xs text-slate-500">الدروس المنشورة</p><p className="text-2xl font-extrabold mt-1">{lessons.length}</p></div>
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 flex items-center justify-center mb-3"><Award className="w-4 h-4"/></div><p className="text-xs text-slate-500">الاختبارات المنجزة</p><p className="text-2xl font-extrabold mt-1">{examResults.length}</p></div>
+              </section>
+            )}
+
             {/* Quizzes Feed */}
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs">
               <div className="flex items-center justify-between mb-3">
@@ -777,6 +785,7 @@ export default function App() {
               </div>
 
               <div className="flex flex-col gap-2.5">
+                {quizzes.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center"><FileCheck className="w-7 h-7 text-slate-300 mx-auto mb-2"/><p className="text-xs font-semibold">لا توجد اختبارات منشورة حالياً</p><p className="text-[10px] text-slate-500 mt-1">ستظهر الاختبارات هنا بعد اعتمادها ونشرها من المعلم.</p></div>}
                 {quizzes.map((quiz) => (
                   <div key={quiz.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -834,6 +843,7 @@ export default function App() {
               <span className="text-[10px] text-emerald-600 font-bold">التنزيل الآمن مفعل 100%</span>
             </div>
             <div className="flex flex-col gap-3">
+              {lessons.length === 0 && <div className="rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center"><BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2"/><p className="text-sm font-bold">لا توجد دروس منشورة</p><p className="text-xs text-slate-500 mt-1">ستظهر المواد التعليمية هنا عند نشرها من المعلم.</p></div>}
               {lessons.map((lesson) => (
                 <div key={lesson.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
                   <div>
