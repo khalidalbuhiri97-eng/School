@@ -11,7 +11,7 @@ type PlatformUser = { id:string; name:string; role:string; email:string; schoolN
 type PermissionKey = 'view_analytics'|'manage_schools'|'manage_users'|'manage_platform_admins'|'manage_library'|'manage_system_settings';
 type PermissionMap = Record<PermissionKey,boolean>;
 type AdminRecord = { user_id:string; full_name:string; email:string; permissions:PermissionMap; is_active:boolean; note:string|null; created_at:string };
-type Snapshot = { metrics:Record<string,number>; schools:any[]; users:any[]; admins:AdminRecord[]; recent_activity:any[]; my_permissions:PermissionMap };
+type Snapshot = { metrics:Record<string,number>; schools:any[]; users:any[]; admins:AdminRecord[]; recent_activity:any[]; settings:Record<string,string>; my_permissions:PermissionMap };
 const permissionLabels:Record<PermissionKey,string> = {
  view_analytics:'عرض الإحصائيات والتقارير', manage_schools:'إنشاء المدارس وإدارتها',
  manage_users:'إدارة حسابات المستخدمين', manage_platform_admins:'إدارة مسؤولي المنصة وصلاحياتهم',
@@ -58,13 +58,14 @@ export default function PlatformAdminDashboard({user,onLogout}:{user:PlatformUse
  const [schoolForm,setSchoolForm]=useState({name:'',city:'',address:'',phone:'',schoolEmail:'',directorName:'',directorEmail:''});
  const [adminForm,setAdminForm]=useState({fullName:'',email:'',note:''});
  const [newPermissions,setNewPermissions]=useState<PermissionMap>(blankPermissions());
+ const [settingsForm,setSettingsForm]=useState({platform_name:'منصة التعليم',support_email:'',support_phone:'',announcement_banner:''});
  const [saving,setSaving]=useState(false);
  const permissions=snapshot?.my_permissions||blankPermissions();
  const can=(key:PermissionKey)=>permissions[key]===true;
 
  const load=useCallback(async(quiet=false)=>{
   if(!quiet)setLoading(true);else setRefreshing(true);setNotice('');
-  try { const data=await invoke('snapshot'); setSnapshot(data as Snapshot); }
+  try { const data=await invoke('snapshot'); setSnapshot(data as Snapshot); if(data.settings)setSettingsForm({platform_name:String(data.settings.platform_name||'منصة التعليم'),support_email:String(data.settings.support_email||''),support_phone:String(data.settings.support_phone||''),announcement_banner:String(data.settings.announcement_banner||'')}); }
   catch(error){setNotice(error instanceof Error?error.message:'تعذر تحميل لوحة المنصة.');}
   finally{setLoading(false);setRefreshing(false);}
  },[]);
@@ -85,6 +86,7 @@ export default function PlatformAdminDashboard({user,onLogout}:{user:PlatformUse
  const saveAdmin=(payload:any)=>void run(payload.userId,()=>invoke('update_platform_admin',payload),'تم تحديث صلاحيات مسؤول المنصة.');
  const createSchool=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setNotice('');try{await invoke('create_school',schoolForm);setSchoolForm({name:'',city:'',address:'',phone:'',schoolEmail:'',directorName:'',directorEmail:''});setShowSchoolForm(false);await load(true);setNotice('تم إنشاء المدرسة وإرسال دعوة مديرها إلى البريد المحدد.')}catch(error){setNotice(error instanceof Error?error.message:'تعذر إنشاء المدرسة.')}finally{setSaving(false)}};
  const createAdmin=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setNotice('');try{await invoke('create_platform_admin',{...adminForm,permissions:newPermissions});setAdminForm({fullName:'',email:'',note:''});setNewPermissions(blankPermissions());setShowAdminForm(false);await load(true);setNotice('تمت إضافة مسؤول المنصة وإرسال دعوة الدخول إلى بريده.')}catch(error){setNotice(error instanceof Error?error.message:'تعذر إضافة مسؤول المنصة.')}finally{setSaving(false)}};
+ const saveSettings=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setNotice('');try{await invoke('update_system_settings',{settings:settingsForm});await load(true);setNotice('تم حفظ إعدادات المنصة العامة.')}catch(error){setNotice(error instanceof Error?error.message:'تعذر حفظ إعدادات المنصة.')}finally{setSaving(false)}};
 
  const allNav=[
   {id:'overview',label:'نظرة عامة',icon:LayoutDashboard,allowed:can('view_analytics')},
@@ -93,6 +95,7 @@ export default function PlatformAdminDashboard({user,onLogout}:{user:PlatformUse
   {id:'admins',label:'مسؤولو المنصة',icon:ShieldCheck,allowed:can('manage_platform_admins')},
   {id:'activity',label:'سجل العمليات',icon:Activity,allowed:can('view_analytics')},
   {id:'library',label:'المكتبة المركزية',icon:Library,allowed:can('manage_library')},
+  {id:'settings',label:'إعدادات النظام',icon:ShieldCheck,allowed:can('manage_system_settings')},
  ];
  const nav=allNav.filter(x=>x.allowed);
  useEffect(()=>{if(snapshot&&nav.length&&!nav.some(x=>x.id===tab))setTab(nav[0].id as any)},[snapshot?.my_permissions]);
@@ -139,6 +142,7 @@ export default function PlatformAdminDashboard({user,onLogout}:{user:PlatformUse
    </section>}
    {tab==='activity'&&can('view_analytics')&&<section className="space-y-4"><div><h2 className="text-lg font-black">سجل عمليات المنصة</h2><p className="mt-1 text-xs text-slate-500">آخر العمليات الإدارية المسجلة في سجل التدقيق.</p></div><div className="rounded-2xl border bg-white p-4">{activities.length?<div className="divide-y">{activities.map(a=><div key={a.id} className="flex gap-3 py-3"><span className="mt-1 rounded-xl bg-indigo-50 p-2 text-indigo-700"><Activity className="h-4 w-4"/></span><div className="min-w-0 flex-1"><p className="text-sm font-bold">{a.action}</p><p className="mt-1 text-xs text-slate-500">{a.actor_name||'مستخدم'} · {a.school_name||'عملية على مستوى المنصة'} · {a.entity_table}</p><p className="mt-1 text-[11px] text-slate-400">{date(a.created_at)}</p></div></div>)}</div>:<p className="py-10 text-center text-sm text-slate-400">لا توجد عمليات مسجلة حتى الآن.</p>}</div></section>}
    {tab==='library'&&can('manage_library')&&<PlatformLibrary user={{id:user.id,role:'platform_admin',name:user.name}}/>}
+   {tab==='settings'&&can('manage_system_settings')&&<section className="space-y-4"><div><h2 className="text-lg font-black">إعدادات النظام العامة</h2><p className="mt-1 text-xs text-slate-500">إدارة هوية المنصة وبيانات الدعم والرسالة العامة التي تظهر في صفحة الدخول.</p></div><form onSubmit={saveSettings} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm"><label className="block text-xs font-bold">اسم المنصة<input required minLength={3} maxLength={80} value={settingsForm.platform_name} onChange={e=>setSettingsForm(v=>({...v,platform_name:e.target.value}))} className="mt-1 w-full rounded-xl border px-3 py-3 font-normal outline-none focus:border-indigo-500"/></label><div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-bold">بريد الدعم الفني<input type="email" value={settingsForm.support_email} onChange={e=>setSettingsForm(v=>({...v,support_email:e.target.value}))} className="mt-1 w-full rounded-xl border px-3 py-3 font-normal outline-none focus:border-indigo-500" placeholder="support@example.com"/></label><label className="text-xs font-bold">هاتف الدعم الفني<input value={settingsForm.support_phone} onChange={e=>setSettingsForm(v=>({...v,support_phone:e.target.value}))} className="mt-1 w-full rounded-xl border px-3 py-3 font-normal outline-none focus:border-indigo-500" placeholder="رقم التواصل"/></label></div><label className="block text-xs font-bold">رسالة عامة تظهر في صفحة الدخول<textarea rows={3} maxLength={500} value={settingsForm.announcement_banner} onChange={e=>setSettingsForm(v=>({...v,announcement_banner:e.target.value}))} className="mt-1 w-full rounded-xl border px-3 py-3 font-normal outline-none focus:border-indigo-500" placeholder="رسالة أو تنبيه لجميع مستخدمي المنصة"/></label><div className="flex justify-end"><button disabled={saving} className="rounded-xl bg-indigo-600 px-5 py-3 text-xs font-bold text-white disabled:opacity-50">{saving?'جارٍ الحفظ...':'حفظ إعدادات النظام'}</button></div></form></section>}
   </>}
   <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-[11px] text-slate-400"><span>منصة التعليم · الإدارة المركزية</span><span>الصلاحيات تدار مركزياً وتطبق على كل طلب من الخادم.</span></footer>
  </div></div>;
