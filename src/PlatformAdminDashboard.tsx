@@ -16,7 +16,7 @@ export default function PlatformAdminDashboard({user}:{user:PlatformUser}) {
   if(!quiet)setLoading(true);else setRefreshing(true);setNotice('');
   const [schoolR,profileR,classR,subjectR,quizR,attemptR,gradeR,announcementR,libraryR,scheduleR,activityR,platformR]=await Promise.all([
    supabase.from('schools').select('id,name,city,address,phone,email,is_active,is_listed,created_at').order('created_at',{ascending:false}),
-   supabase.from('profiles').select('id,full_name,role,school_id,phone,is_active,is_suspended,created_at').order('created_at',{ascending:false}).limit(200),
+   supabase.from('profiles').select('id,full_name,role,school_id,phone,is_active,is_suspended,created_at',{count:'exact'}).order('created_at',{ascending:false}).range(0,999),
    supabase.from('classes').select('id,school_id'),
    supabase.from('subjects').select('id',{count:'exact',head:true}),
    supabase.from('quizzes').select('id',{count:'exact',head:true}),
@@ -30,14 +30,20 @@ export default function PlatformAdminDashboard({user}:{user:PlatformUser}) {
   ]);
   const failed=[schoolR,profileR,classR,subjectR,quizR,attemptR,gradeR,announcementR,libraryR,scheduleR,activityR,platformR].find(x=>x.error);
   if(failed){setNotice(failed.error?.message||'تعذر تحميل بعض بيانات المنصة.');setLoading(false);setRefreshing(false);return}
-  const profiles=profileR.data||[], schoolRows=schoolR.data||[], classes=classR.data||[];
+  const schoolRows=schoolR.data||[], classes=classR.data||[];
+  const profiles=[...(profileR.data||[])];
+  for(let from=1000;from<(profileR.count||0);from+=1000){
+   const page=await supabase.from('profiles').select('id,full_name,role,school_id,phone,is_active,is_suspended,created_at').order('created_at',{ascending:false}).range(from,from+999);
+   if(page.error){setNotice(page.error.message);setLoading(false);setRefreshing(false);return}
+   profiles.push(...(page.data||[]));
+  }
   const platformIds=new Set((platformR.data||[]).map(x=>x.user_id));
-  const users=profiles.map(p=>({...p,role:platformIds.has(p.id)?'platform_admin':p.role,school_name:schoolRows.find(s=>s.id===p.school_id)?.name||null}));
+  const users=profiles.slice(0,200).map(p=>({...p,role:platformIds.has(p.id)?'platform_admin':p.role,school_name:schoolRows.find(s=>s.id===p.school_id)?.name||null}));
   const schools=schoolRows.map(s=>{const members=profiles.filter(p=>p.school_id===s.id);return {...s,users_count:members.length,students_count:members.filter(p=>p.role==='student'&&!platformIds.has(p.id)).length,teachers_count:members.filter(p=>p.role==='teacher').length,classes_count:classes.filter(c=>c.school_id===s.id).length}});
   const active=profiles.filter(p=>p.is_active&&!p.is_suspended).length;
   setSnapshot({metrics:{
    schools:schoolRows.length,active_schools:schoolRows.filter(s=>s.is_active).length,inactive_schools:schoolRows.filter(s=>!s.is_active).length,
-   users:profiles.length,active_users:active,suspended_users:profiles.length-active,
+   users:profileR.count||profiles.length,active_users:active,suspended_users:profiles.length-active,
    students:profiles.filter(p=>p.role==='student'&&!platformIds.has(p.id)).length,teachers:profiles.filter(p=>p.role==='teacher').length,
    school_admins:profiles.filter(p=>p.role==='admin').length,classes:classes.length,subjects:subjectR.count||0,quizzes:quizR.count||0,
    quiz_attempts:attemptR.count||0,grade_records:gradeR.count||0,announcements:announcementR.count||0,
