@@ -57,7 +57,6 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = String(body.action || "");
     const required: Record<string, Permission> = {
-      snapshot: "view_analytics",
       create_school: "manage_schools",
       set_school_status: "manage_schools",
       set_user_status: "manage_users",
