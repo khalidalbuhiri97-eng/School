@@ -6,7 +6,7 @@ import {
   Plus, Search, LogOut, Sun, Moon, Database, ChevronLeft, 
   Download, Upload, Check, X, Eye, Send, Settings, User, 
   BarChart2, HelpCircle, Laptop, GraduationCap, Building2,
-  FileCheck, Sparkles, MessageSquare, Radio, HardDrive, ShieldCheck, Edit3, Play, Timer, UserCheck, Megaphone, Lock, Mail, UserPlus, TrendingUp, CheckCircle2, BookMarked
+  FileCheck, Sparkles, MessageSquare, Radio, HardDrive, ShieldCheck, Edit3, Play, Timer, UserCheck, Megaphone, Lock, Mail, UserPlus, TrendingUp, CheckCircle2, BookMarked, Wallet, LayoutDashboard
 } from 'lucide-react';
 
 type UserRole = 'admin' | 'teacher' | 'student';
@@ -77,6 +77,15 @@ interface ChatMessage {
   time: string;
 }
 
+interface BudgetEntry {
+  id: string;
+  entry_type: 'income' | 'expense';
+  category: string;
+  description: string | null;
+  amount: number;
+  entry_date: string;
+}
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
@@ -85,17 +94,18 @@ export default function App() {
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
+  const [budgetEntries, setBudgetEntries] = useState<BudgetEntry[]>([]);
+  const [budgetLoading, setBudgetLoading] = useState(false);
+  const [budgetError, setBudgetError] = useState('');
+  const [budgetSaving, setBudgetSaving] = useState(false);
+  const [budgetForm, setBudgetForm] = useState({ entry_type: 'expense' as 'income' | 'expense', category: '', description: '', amount: '', entry_date: new Date().toISOString().slice(0, 10) });
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [showAiQuizModal, setShowAiQuizModal] = useState<boolean>(false);
   const [showPrincipalWordModal, setShowPrincipalWordModal] = useState<boolean>(false);
   const [showCreateCourseModal, setShowCreateCourseModal] = useState<boolean>(false);
 
   // Courses managed by Principal (انشاء مقرر واعتماد مدرس)
-  const [courses, setCourses] = useState<Course[]>([
-    { id: 'crs-1', courseName: 'الرياضيات المتقدمة (التفاضل)', grade: 'الصف الثالث الثانوي', assignedTeacher: 'أ. فاطمة العمري', status: 'active' },
-    { id: 'crs-2', courseName: 'الفيزياء النووية وميكانيكا الكم', grade: 'الصف الثالث الثانوي', assignedTeacher: 'د. أحمد القحطاني', status: 'active' },
-    { id: 'crs-3', courseName: 'الكيمياء العضوية المتقدمة', grade: 'الصف الثالث الثانوي', assignedTeacher: 'أ. سعيد الزهراني', status: 'pending' }
-  ]);
+  const [courses, setCourses] = useState<Course[]>([]);
 
   // New Course Form State
   const [newCourseName, setNewCourseName] = useState('');
@@ -115,31 +125,9 @@ export default function App() {
   const [aiDurationMinutes, setAiDurationMinutes] = useState(5);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const [quizzes, setQuizzes] = useState<Quiz[]>([
-    {
-      id: 'q-1',
-      quizTitle: 'اختبار التفاضل وتطبيقات المشتقات الشامل (MCQ)',
-      subject: 'الرياضيات المتقدمة',
-      teacherName: 'أ. فاطمة العمري',
-      grade: 'الصف الثالث الثانوي',
-      difficulty: 'متوسط',
-      durationMinutes: 5,
-      createdAt: 'اليوم',
-      questions: [
-        {
-          questionText: 'ما هي مشتقة الدالة f(x) = 3x² + 5x - 2 ؟',
-          options: ['6x + 5', '3x + 5', '6x² + 5', '6x - 2'],
-          correctIndex: 0,
-          explanation: 'مشتقة 3x² هي 6x ومشتقة 5x هي 5 والثابت صفر.'
-        }
-      ]
-    }
-  ]);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
 
-  const [examResults, setExamResults] = useState<ExamResult[]>([
-    { id: 'res-1', quizTitle: 'اختبار الفيزياء النووية', subject: 'الفيزياء', score: 95, date: '2026-12-08', status: 'excellent' },
-    { id: 'res-2', quizTitle: 'اختبار الكيمياء العضوية', subject: 'الكيمياء', score: 88, date: '2026-12-05', status: 'passed' }
-  ]);
+  const [examResults, setExamResults] = useState<ExamResult[]>([]);
 
   const [activeExam, setActiveExam] = useState<Quiz | null>(null);
   const [selectedAnswers, setSelectedAnswers] = useState<number[]>([]);
@@ -147,9 +135,7 @@ export default function App() {
   const [examFinished, setExamFinished] = useState(false);
   const [examScore, setExamScore] = useState(0);
 
-  const [lessons, setLessons] = useState<Lesson[]>([
-    { id: '1', title: 'التفاضل والمشتقات العليا', subject: 'الرياضيات', teacher: 'أ. فاطمة العمري', type: 'video', url: 'https://zoom.us', downloaded: false }
-  ]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -315,6 +301,55 @@ export default function App() {
       if (channel) supabase.removeChannel(channel);
     };
   }, [activeTab, currentUser?.id, currentUser?.schoolId]);
+
+  useEffect(() => {
+    if (activeTab !== 'budget' || !currentUser || currentUser.role !== 'admin' || !currentUser.schoolId) return;
+    let cancelled = false;
+    setBudgetLoading(true);
+    setBudgetError('');
+    supabase.from('school_budget_entries').select('id, entry_type, category, description, amount, entry_date')
+      .eq('school_id', currentUser.schoolId).order('entry_date', { ascending: false }).limit(250)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) setBudgetError('تعذر تحميل سجل الميزانية: ' + error.message);
+        else setBudgetEntries((data || []) as BudgetEntry[]);
+        setBudgetLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [activeTab, currentUser?.id, currentUser?.schoolId, currentUser?.role]);
+
+  const budgetIncome = budgetEntries.filter((entry) => entry.entry_type === 'income').reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const budgetExpenses = budgetEntries.filter((entry) => entry.entry_type === 'expense').reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const budgetBalance = budgetIncome - budgetExpenses;
+
+  const handleBudgetSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!currentUser?.schoolId || currentUser.role !== 'admin') return;
+    const amount = Number(budgetForm.amount);
+    if (!budgetForm.category.trim() || !Number.isFinite(amount) || amount <= 0) {
+      setBudgetError('أدخل تصنيفاً صحيحاً ومبلغاً أكبر من صفر.');
+      return;
+    }
+    setBudgetSaving(true);
+    setBudgetError('');
+    const { data, error } = await supabase.from('school_budget_entries').insert({
+      school_id: currentUser.schoolId, created_by: currentUser.id, entry_type: budgetForm.entry_type,
+      category: budgetForm.category.trim(), description: budgetForm.description.trim() || null,
+      amount, entry_date: budgetForm.entry_date
+    }).select('id, entry_type, category, description, amount, entry_date').single();
+    if (error) setBudgetError('لم يتم حفظ الحركة: ' + error.message);
+    else {
+      setBudgetEntries((items) => [data as BudgetEntry, ...items]);
+      setBudgetForm({ entry_type: 'expense', category: '', description: '', amount: '', entry_date: new Date().toISOString().slice(0, 10) });
+    }
+    setBudgetSaving(false);
+  };
+
+  const deleteBudgetEntry = async (entryId: string) => {
+    const { error } = await supabase.from('school_budget_entries').delete().eq('id', entryId);
+    if (error) setBudgetError('تعذر حذف الحركة: ' + error.message);
+    else setBudgetEntries((items) => items.filter((item) => item.id !== entryId));
+  };
 
   useEffect(() => {
     localStorage.setItem('sallou_principal_word', principalWord);
@@ -538,7 +573,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white pb-24" dir="rtl">
+    <div className="min-h-screen bg-[#f5f7fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white pb-20 lg:pb-0" dir="rtl">
       
       {/* Header */}
       <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between shadow-xs">
@@ -570,8 +605,21 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-lg w-full mx-auto p-4 flex flex-col gap-4">
+      <div className="flex flex-1 min-w-0">
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-6 sticky top-[65px] h-[calc(100vh-65px)]">
+        <div className="mb-7 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 p-4"><div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-extrabold"><GraduationCap className="w-5 h-5"/> سُلو التعليمي</div><p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 leading-5">مساحتك التعليمية والإدارية في مكان واحد</p></div>
+        <p className="px-3 mb-2 text-[10px] font-bold tracking-widest text-slate-400">القائمة الرئيسية</p>
+        <nav className="flex flex-col gap-1">
+          <button onClick={() => setActiveTab('home')} className={`side-nav-item ${activeTab === 'home' ? 'side-nav-active' : ''}`}><LayoutDashboard className="w-4 h-4"/>الرئيسية</button>
+          <button onClick={() => setActiveTab('quizzes')} className={`side-nav-item ${activeTab === 'quizzes' ? 'side-nav-active' : ''}`}><FileCheck className="w-4 h-4"/>الاختبارات</button>
+          <button onClick={() => setActiveTab('lessons')} className={`side-nav-item ${activeTab === 'lessons' ? 'side-nav-active' : ''}`}><BookOpen className="w-4 h-4"/>الدروس والملفات</button>
+          <button onClick={() => setActiveTab('chats')} className={`side-nav-item ${activeTab === 'chats' ? 'side-nav-active' : ''}`}><MessageSquare className="w-4 h-4"/>المراسلات</button>
+          {currentUser.role === 'admin' && <button onClick={() => setActiveTab('budget')} className={`side-nav-item ${activeTab === 'budget' ? 'side-nav-active' : ''}`}><Wallet className="w-4 h-4"/>الميزانية</button>}
+          <button onClick={() => setActiveTab('profile')} className={`side-nav-item ${activeTab === 'profile' ? 'side-nav-active' : ''}`}><User className="w-4 h-4"/>الملف الشخصي</button>
+        </nav>
+        <div className="mt-auto rounded-2xl border border-slate-200 dark:border-slate-700 p-3"><div className="flex items-center gap-2"><img src={currentUser.avatar} alt="" className="w-9 h-9 rounded-xl object-cover"/><div className="min-w-0"><p className="text-xs font-bold truncate">{currentUser.name}</p><p className="text-[10px] text-slate-500">{currentUser.role === 'admin' ? 'مدير المدرسة' : currentUser.role === 'teacher' ? 'معلم' : 'طالب'}</p></div></div></div>
+      </aside>
+      <main className="flex-1 min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-5">
         
         {/* ACTIVE EXAM VIEW */}
         {activeExam && (
@@ -877,9 +925,10 @@ export default function App() {
         )}
 
       </main>
+      </div>
 
       {/* Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-2 flex items-center justify-around z-50 shadow-lg">
+      <nav className="fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-2 flex items-center justify-around z-50 shadow-lg lg:hidden">
         <button onClick={() => setActiveTab('home')} className={`flex flex-col items-center gap-1 ${activeTab === 'home' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
           <BarChart2 className="w-5 h-5" />
           <span className="text-[10px]">الرئيسية</span>
@@ -896,6 +945,7 @@ export default function App() {
           <MessageSquare className="w-5 h-5" />
           <span className="text-[10px]">الدردشات</span>
         </button>
+        {currentUser.role === 'admin' && <button onClick={() => setActiveTab('budget')} className={`flex flex-col items-center gap-1 ${activeTab === 'budget' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}><Wallet className="w-5 h-5"/><span className="text-[10px]">الميزانية</span></button>}
         <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center gap-1 ${activeTab === 'profile' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
           <User className="w-5 h-5" />
           <span className="text-[10px]">حسابي</span>
