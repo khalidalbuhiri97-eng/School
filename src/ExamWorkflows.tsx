@@ -21,6 +21,8 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   const [difficulty, setDifficulty] = useState('متوسط');
   const [count, setCount] = useState(10);
   const [duration, setDuration] = useState(30);
+  const [availableFrom,setAvailableFrom]=useState('');
+  const [availableUntil,setAvailableUntil]=useState('');
   const [sourceText, setSourceText] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [draft, setDraft] = useState<{ title: string; questions: GeneratedQuestion[] } | null>(null);
@@ -79,9 +81,10 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
           reader.readAsDataURL(file);
         });
       }
+      if(!subjectId||!classId)throw new Error('حدد المقرر والفصل أولاً لتوليد اختبار مرتبط بالمادة الصحيحة.');
       const response=await fetch('/api/ai/generate-quiz',{
         method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
-        body:JSON.stringify({topic,sourceText,pdfBase64,fileName:file?.name,grade:classes.find(c=>c.id===classId)?.grade_level,difficulty,count})
+        body:JSON.stringify({topic,sourceText,pdfBase64,fileName:file?.name,grade:classes.find(c=>c.id===classId)?.grade_level,subjectName:subjects.find(s=>s.id===subjectId)?.name,classId,subjectId,difficulty,count})
       });
       const data=await response.json();
       if(!response.ok||!data.success) throw new Error(data.error||'تعذر إنشاء الاختبار.');
@@ -121,16 +124,18 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       if(quizId){
         const {error:updateError}=await supabase.from('quizzes').update({
           title:draft.title,description:topic||null,subject_id:subjectId,class_id:classId,difficulty,
-          duration_minutes:duration,question_count:draft.questions.length,
+          duration_minutes:duration,available_from:availableFrom?new Date(availableFrom).toISOString():null,available_until:availableUntil?new Date(availableUntil).toISOString():null,question_count:draft.questions.length,
           ...(sourcePath?{source_file_path:sourcePath}:{})
         }).eq('id',quizId).eq('created_by',user.id).eq('status','draft');
         if(updateError)throw updateError;
         const {error:deleteError}=await supabase.from('quiz_questions').delete().eq('quiz_id',quizId);
         if(deleteError)throw deleteError;
       }else{
-        const {data:quiz,error}=await supabase.from('quizzes').insert({
+        if(availableFrom&&availableUntil&&new Date(availableUntil)<=new Date(availableFrom))throw new Error('وقت انتهاء الاختبار يجب أن يكون بعد وقت بدايته.');
+      const {data:quiz,error}=await supabase.from('quizzes').insert({
           school_id:schoolId,created_by:user.id,title:draft.title,description:topic||null,
           subject_id:subjectId,class_id:classId,difficulty,duration_minutes:duration,
+          available_from:availableFrom?new Date(availableFrom).toISOString():null,available_until:availableUntil?new Date(availableUntil).toISOString():null,
           status:'draft',ai_generated:draftGeneratedByAI,source_file_path:sourcePath,question_count:draft.questions.length
         }).select('id').single();
         if(error||!quiz)throw error||new Error('تعذر حفظ الاختبار.');
@@ -182,7 +187,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     setBusy(true);setNotice('');
     try{
       const [quizResult,questionResult]=await Promise.all([
-        supabase.from('quizzes').select('id,title,description,subject_id,class_id,difficulty,duration_minutes').eq('id',q.id).single(),
+        supabase.from('quizzes').select('id,title,description,subject_id,class_id,difficulty,duration_minutes,available_from,available_until').eq('id',q.id).single(),
         supabase.from('quiz_questions').select('id,question_text,options,points,sort_order').eq('quiz_id',q.id).order('sort_order')
       ]);
       if(quizResult.error)throw quizResult.error;if(questionResult.error)throw questionResult.error;
@@ -193,7 +198,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       setDraftGeneratedByAI(Boolean(q.ai_generated));
       setDraft({title:quizResult.data.title,questions:(questionResult.data||[]).map((x:any)=>({questionText:x.question_text,options:x.options,points:x.points,correctIndex:keyMap[x.id]?.correct_option_index??0,explanation:keyMap[x.id]?.rationale||''}))});
       setEditingQuizId(q.id);setTopic(quizResult.data.description||'');setSubjectId(quizResult.data.subject_id||'');setClassId(quizResult.data.class_id||'');
-      setDifficulty(quizResult.data.difficulty||'متوسط');setDuration(quizResult.data.duration_minutes||30);setFile(null);setTab('create');
+      setDifficulty(quizResult.data.difficulty||'متوسط');setDuration(quizResult.data.duration_minutes||30);setAvailableFrom(quizResult.data.available_from?new Date(quizResult.data.available_from).toISOString().slice(0,16):'');setAvailableUntil(quizResult.data.available_until?new Date(quizResult.data.available_until).toISOString().slice(0,16):'');setFile(null);setTab('create');
     }catch(err:any){setNotice(err.message||'تعذر فتح مسودة الاختبار.');}
     finally{setBusy(false);}
   };
@@ -229,6 +234,9 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
         <label className="text-sm font-bold">مستوى الصعوبة<select className={field+' mt-1'} value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option>سهل</option><option>متوسط</option><option>متقدم</option></select></label>
         <label className="text-sm font-bold">عدد الأسئلة<input type="number" min={1} max={50} className={field+' mt-1'} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
         <label className="text-sm font-bold">مدة الاختبار بالدقائق<input type="number" min={1} max={300} className={field+' mt-1'} value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
+        <label className="text-sm font-bold">بداية إتاحة الاختبار<input type="datetime-local" className={field+' mt-1'} value={availableFrom} onChange={e=>setAvailableFrom(e.target.value)}/><span className="mt-1 block text-[11px] font-normal text-slate-500">اتركه فارغاً ليكون متاحاً فور النشر.</span></label>
+        <label className="text-sm font-bold">نهاية إتاحة الاختبار<input type="datetime-local" className={field+' mt-1'} value={availableUntil} onChange={e=>setAvailableUntil(e.target.value)}/><span className="mt-1 block text-[11px] font-normal text-slate-500">بعد هذا الوقت لن يستطيع الطالب بدء الاختبار.</span></label>
+
         <label className="md:col-span-2 rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/50 p-4 text-sm font-bold">
           <span className="mb-2 flex items-center gap-2"><FileUp className="h-5 w-5 text-indigo-600"/>ملف PDF للمصدر (حتى 16 ميغابايت)</span>
           <input type="file" accept="application/pdf,.pdf" onChange={e=>setFile(e.target.files?.[0]||null)} className="block w-full text-sm"/>
@@ -263,7 +271,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     </div>}
     {tab==='library'&&<div className={panel}>
       <h3 className="mb-4 font-black">الاختبارات التي أنشأتها</h3>
-      {quizzes.length===0?<p className="py-8 text-center text-sm text-slate-500">لم تنشئ اختبارات بعد.</p>:<div className="space-y-2">{quizzes.map(q=><div key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><b className="text-sm">{q.title}</b><p className="text-xs text-slate-500">{q.question_count} سؤال • {q.duration_minutes} دقيقة</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{q.status==='published'?'منشور':'مسودة'}</span>{q.status==='draft'&&<button disabled={busy} onClick={()=>editDraft(q)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700">تحرير المسودة</button>}</div></div>)}</div>}
+      {quizzes.length===0?<p className="py-8 text-center text-sm text-slate-500">لم تنشئ اختبارات بعد.</p>:<div className="space-y-2">{quizzes.map(q=><div key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><b className="text-sm">{q.title}</b><p className="text-xs text-slate-500">{q.question_count} سؤال • {q.duration_minutes} دقيقة • {subjects.find(s=>s.id===q.subject_id)?.name||'المقرر'}</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{q.status==='published'?'منشور':'مسودة'}</span>{q.status==='draft'&&<button disabled={busy} onClick={()=>editDraft(q)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700">تحرير المسودة</button>}</div></div>)}</div>}
       <button onClick={loadData} className="mt-4 flex items-center gap-2 text-sm font-bold text-indigo-600"><RefreshCw className="h-4 w-4"/>تحديث القائمة</button>
     </div>}
   </div>;
@@ -286,7 +294,7 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
     const {data:enrollments}=await supabase.from('class_enrollments').select('class_id').eq('school_id',profile.school_id).eq('student_id',user.id);
     const classIds=(enrollments||[]).map((e:any)=>e.class_id);
     const [q,a]=await Promise.all([
-      classIds.length ? supabase.from('quizzes').select('id,title,difficulty,duration_minutes,question_count,available_from,available_until,class_id').eq('school_id',profile.school_id).eq('status','published').in('class_id',classIds).order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null}),
+      classIds.length ? supabase.from('quizzes').select('id,title,difficulty,duration_minutes,question_count,available_from,available_until,class_id,subject_id,subject:subjects(name)').eq('school_id',profile.school_id).eq('status','published').in('class_id',classIds).order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null}),
       supabase.rpc('get_student_quiz_attempts')
     ]);
     const now=Date.now();
@@ -327,7 +335,7 @@ export function StudentExamPortal({ user }: { user: AppUser }) {
       <div className="mb-4 flex items-center justify-between gap-2"><h3 className="font-black">{active.title}</h3><span className="rounded-xl bg-rose-50 px-3 py-2 font-mono font-bold text-rose-700">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</span></div>
       <div className="space-y-4">{questions.map((q,i)=><div key={q.id} className="rounded-xl border p-4"><p className="mb-3 font-bold">{i+1}. {q.question_text}</p><div className="grid gap-2 sm:grid-cols-2">{(q.options as string[]).map((o,j)=><label key={j} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${answers[q.id]===j?'border-indigo-500 bg-indigo-50':'border-slate-200'}`}><input type="radio" name={q.id} checked={answers[q.id]===j} onChange={()=>setAnswers(v=>({...v,[q.id]:j}))}/>{o}</label>)}</div></div>)}</div>
       <button disabled={busy} onClick={submit} className="mt-4 w-full rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white disabled:opacity-60">{busy?'جارٍ التسليم...':'تسليم الاختبار'}</button>
-    </div>:<div className="grid gap-3 md:grid-cols-2">{quizzes.map(q=><div key={q.id} className={panel}><div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-indigo-600">{q.difficulty}</span><span className="text-xs text-slate-500">{q.duration_minutes} دقيقة</span></div><h3 className="font-black">{q.title}</h3><p className="my-2 text-xs text-slate-500">{q.question_count} سؤال</p><button disabled={busy||attempts.some(a=>a.quiz_id===q.id&&a.status!=='voided')} onClick={()=>start(q)} className="mt-2 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{attempts.some(a=>a.quiz_id===q.id&&a.status!=='voided')?'تم أداء هذا الاختبار':'بدء الاختبار'}</button></div>)}</div>}
+    </div>:<div className="grid gap-3 md:grid-cols-2">{quizzes.map(q=><div key={q.id} className={panel}><div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-indigo-600">{q.difficulty}</span><span className="text-xs text-slate-500">{q.duration_minutes} دقيقة</span></div><h3 className="font-black">{q.title}</h3><p className="my-2 text-xs text-slate-500">{q.question_count} سؤال · {q.subject?.name||'مقرر'}</p><button disabled={busy||attempts.some(a=>a.quiz_id===q.id&&a.status!=='voided')} onClick={()=>start(q)} className="mt-2 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{attempts.some(a=>a.quiz_id===q.id&&a.status!=='voided')?'تم أداء هذا الاختبار':'بدء الاختبار'}</button></div>)}</div>}
     <div className={panel}><h3 className="mb-3 font-black">سجل النتائج</h3>{attempts.length===0?<p className="text-sm text-slate-500">لا توجد محاولات بعد.</p>:<div className="space-y-2">{attempts.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><b className="text-sm">{quizzes.find(q=>q.id===a.quiz_id)?.title||'اختبار'}</b><p className="text-xs text-slate-500">{a.review_status==='approved'?'اعتمد المعلم النتيجة':a.status==='in_progress'?'قيد الأداء':'بانتظار مراجعة المعلم'}</p>{a.teacher_feedback&&<p className="mt-1 text-xs text-slate-600">ملاحظة المعلم: {a.teacher_feedback}</p>}</div><b className="text-sm">{a.review_status==='approved'?a.reviewed_score+' / 100':'—'}</b></div>)}</div>}</div>
   </div>;
 }
