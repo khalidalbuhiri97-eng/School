@@ -197,6 +197,18 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!currentUser) return;
+    let alive = true;
+    (async () => {
+      const { data: profile } = await supabase.from('profiles').select('school_id').eq('id', currentUser.id).single();
+      if (!profile?.school_id) return;
+      const { data } = await supabase.from('announcements').select('body').eq('school_id', profile.school_id).eq('title', 'كلمة مدير المدرسة').eq('is_published', true).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (alive && data?.body) { setPrincipalWord(data.body); setTempPrincipalWord(data.body); }
+    })();
+    return () => { alive = false; };
+  }, [currentUser?.id]);
+
+  useEffect(() => {
     if (!currentUser) { setUnreadNotifications(0); return; }
     let alive = true;
     const refresh = async () => {
@@ -295,6 +307,21 @@ export default function App() {
       setStaffMembers(members || []);
     } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر إنشاء الحساب'); }
     finally { setStaffBusy(false); }
+  };
+
+  const publishPrincipalWord = async () => {
+    if (!currentUser || currentUser.role !== 'admin') return;
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('school_id').eq('id', currentUser.id).single();
+    if (profileError || !profile?.school_id) { setAuthNotice(profileError?.message || 'تعذر تحديد المدرسة.'); return; }
+    const { error } = await supabase.from('announcements').insert({
+      school_id: profile.school_id, created_by: currentUser.id,
+      title: 'كلمة مدير المدرسة', body: tempPrincipalWord.trim(), audience: 'all',
+      is_published: true, published_at: new Date().toISOString()
+    });
+    if (error) { setAuthNotice(error.message); return; }
+    setPrincipalWord(tempPrincipalWord.trim());
+    setShowPrincipalWordModal(false);
+    setAuthNotice('تم حفظ إعلان المدير في قاعدة البيانات ونشره للمدرسة.');
   };
 
   const handleLogout = async () => {
@@ -1076,9 +1103,7 @@ export default function App() {
               </button>
               <button
                 onClick={() => {
-                  setPrincipalWord(tempPrincipalWord);
-                  localStorage.setItem('elearn_principal_word', tempPrincipalWord);
-                  setShowPrincipalWordModal(false);
+                  void publishPrincipalWord();
                 }}
                 className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow"
               >
