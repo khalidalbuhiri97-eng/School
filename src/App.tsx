@@ -17,6 +17,7 @@ interface UserProfile {
   role: UserRole;
   email: string;
   schoolName: string;
+  schoolId: string;
   grade: string;
   track: string;
   avatar: string;
@@ -150,10 +151,11 @@ export default function App() {
     { id: '1', title: 'التفاضل والمشتقات العليا', subject: 'الرياضيات', teacher: 'أ. فاطمة العمري', type: 'video', url: 'https://zoom.us', downloaded: false }
   ]);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: '1', sender: 'أ. فاطمة العمري', role: 'معلم المادة', text: 'أهلاً بكم في نظام سُلو الذكي.', time: '10:00 ص' }
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
+  const [chatConversationId, setChatConversationId] = useState<string | null>(null);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState('');
 
   useEffect(() => {
     if (!activeExam || examFinished) return;
@@ -211,6 +213,7 @@ export default function App() {
         role,
         email,
         schoolName,
+        schoolId: profile.school_id || '',
         grade: profile.grade_level || '',
         track: profile.academic_track || '',
         avatar: profile.avatar_path || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
@@ -236,6 +239,82 @@ export default function App() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'chats' || !currentUser) return;
+    if (!currentUser.schoolId) {
+      setChatConversationId(null);
+      setMessages([]);
+      setChatError('حسابك غير مرتبط بمدرسة بعد. اطلب من مدير النظام إكمال ربط الحساب بالمدرسة.');
+      return;
+    }
+    let cancelled = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    setChatLoading(true);
+    setChatError('');
+    const loadSchoolChat = async () => {
+      const { data: conversation, error: conversationError } = await supabase
+        .from('conversations').select('id')
+        .eq('school_id', currentUser.schoolId)
+        .eq('conversation_type', 'school').maybeSingle();
+      if (cancelled) return;
+      if (conversationError || !conversation) {
+        setChatError('لم يتم إنشاء غرفة المدرسة بعد. تحقق من إعداد المدرسة وعضوية حسابك.');
+        setChatLoading(false);
+        return;
+      }
+      setChatConversationId(conversation.id);
+      const { data: rows, error: messagesError } = await supabase
+        .from('messages').select('id, sender_id, body, created_at')
+        .eq('conversation_id', conversation.id)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: true }).limit(100);
+      if (cancelled) return;
+      if (messagesError) {
+        setChatError('تعذر تحميل الرسائل. تحقق من صلاحيات عضوية المحادثة.');
+        setChatLoading(false);
+        return;
+      }
+      setMessages((rows || []).map((row: any) => ({
+        id: row.id,
+        sender: row.sender_id === currentUser.id ? currentUser.name : 'عضو في المدرسة',
+        role: row.sender_id === currentUser.id ? 'أنت' : 'عضو',
+        text: row.body,
+        time: new Date(row.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })
+      })));
+      channel = supabase.channel('school-chat-' + conversation.id)
+        .on('postgres_changes', {
+          event: 'INSERT', schema: 'public', table: 'messages',
+          filter: 'conversation_id=eq.' + conversation.id
+        }, (payload) => {
+          const row = payload.new as { id: string; sender_id: string; body: string; created_at: string };
+          if (cancelled) return;
+          setMessages((current) => current.some((item) => item.id === row.id) ? current : [...current, {
+            id: row.id,
+            sender: row.sender_id === currentUser.id ? currentUser.name : 'عضو في المدرسة',
+            role: row.sender_id === currentUser.id ? 'أنت' : 'عضو',
+            text: row.body,
+            time: new Date(row.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })
+          }]);
+        })
+        .subscribe((status) => {
+          if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !cancelled) {
+            setChatError('تعذر الاتصال الفوري. أعد فتح المحادثات أو تحقق من إعداد Realtime.');
+          }
+        });
+      if (!cancelled) setChatLoading(false);
+    };
+    loadSchoolChat().catch(() => {
+      if (!cancelled) {
+        setChatError('حدث خطأ أثناء فتح المحادثة.');
+        setChatLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [activeTab, currentUser?.id, currentUser?.schoolId]);
 
   useEffect(() => {
     localStorage.setItem('sallou_principal_word', principalWord);
@@ -385,16 +464,24 @@ export default function App() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const sendMessage = (e: React.FormEvent) => {
+  const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputMessage.trim() || !currentUser) return;
-    setMessages([...messages, {
-      id: Date.now().toString(),
-      sender: currentUser.name,
-      role: currentUser.role === 'admin' ? 'مدير المدرسة' : currentUser.role === 'teacher' ? 'معلم المادة' : 'طالب',
-      text: inputMessage,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }]);
+    const body = inputMessage.trim();
+    if (!body || !currentUser || !chatConversationId) return;
+    if (body.length > 5000) {
+      setChatError('الرسالة طويلة جداً. الحد الأقصى 5000 حرف.');
+      return;
+    }
+    setChatError('');
+    const { error } = await supabase.from('messages').insert({
+      conversation_id: chatConversationId,
+      sender_id: currentUser.id,
+      body
+    });
+    if (error) {
+      setChatError('لم يتم إرسال الرسالة: ' + error.message);
+      return;
+    }
     setInputMessage('');
   };
 
@@ -733,36 +820,38 @@ export default function App() {
         {/* TAB 4: CHATS */}
         {activeTab === 'chats' && (
           <div className="flex flex-col h-[calc(100vh-190px)] gap-3 animate-fadeIn">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-indigo-600" />
-              <span>غرفة النقاش الصفية</span>
-            </h3>
-
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-indigo-600" />
+                <span>المراسلة الفورية - غرفة المدرسة</span>
+              </h3>
+              <span className="text-[10px] text-emerald-600 font-semibold">مزامنة مباشرة</span>
+            </div>
             <div className="flex-1 bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs overflow-y-auto flex flex-col gap-3">
+              {chatLoading && <p className="text-center text-xs text-slate-500 py-4">جارٍ تحميل المحادثة...</p>}
+              {!chatLoading && messages.length === 0 && !chatError && (
+                <p className="text-center text-xs text-slate-500 py-6">لا توجد رسائل بعد. ابدأ المحادثة برسالتك الأولى.</p>
+              )}
               {messages.map((msg) => (
-                <div key={msg.id} className={`flex flex-col ${msg.sender === currentUser.name ? 'items-end' : 'items-start'}`}>
+                <div key={msg.id} className={`flex flex-col ${msg.role === 'أنت' ? 'items-end' : 'items-start'}`}>
                   <div className="flex items-center gap-1 mb-1 text-[10px] text-slate-400">
                     <span className="font-bold text-slate-700 dark:text-slate-300">{msg.sender}</span>
-                    <span>({msg.role})</span>
-                    <span>·</span>
-                    <span>{msg.time}</span>
+                    <span>({msg.role})</span><span>·</span><span>{msg.time}</span>
                   </div>
-                  <div className={`p-3 rounded-2xl text-xs max-w-[85%] leading-relaxed ${msg.sender === currentUser.name ? 'bg-indigo-600 text-white rounded-bl-none' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-br-none'}`}>
+                  <div className={`p-3 rounded-2xl text-xs max-w-[85%] leading-relaxed ${msg.role === 'أنت' ? 'bg-indigo-600 text-white rounded-bl-none' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-br-none'}`}>
                     {msg.text}
                   </div>
                 </div>
               ))}
+              {chatError && <p role="alert" className="text-rose-500 text-xs text-center py-2">{chatError}</p>}
             </div>
-
             <form onSubmit={sendMessage} className="flex items-center gap-2">
-              <input 
-                type="text"
-                value={inputMessage}
-                onChange={(e) => setInputMessage(e.target.value)}
-                placeholder="اكتب رسالتك..."
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <button type="submit" className="p-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl shadow-md transition-colors">
+              <input type="text" maxLength={5000} disabled={!chatConversationId || chatLoading}
+                value={inputMessage} onChange={(e) => setInputMessage(e.target.value)}
+                placeholder={chatConversationId ? "اكتب رسالتك..." : "المحادثة غير متاحة حالياً"}
+                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50" />
+              <button type="submit" disabled={!chatConversationId || chatLoading || !inputMessage.trim()}
+                className="p-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-2xl shadow-md transition-colors">
                 <Send className="w-4 h-4" />
               </button>
             </form>
