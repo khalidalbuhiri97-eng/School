@@ -512,23 +512,41 @@ export default function App() {
         })
       });
       const data = await res.json();
-      if (data.success && data.quiz) {
-        const newQuiz: Quiz = {
-          id: Date.now().toString(),
-          quizTitle: data.quiz.quizTitle || aiTopic || 'اختبار مستخرج من ملف PDF',
-          subject: aiSubject,
-          teacherName: currentUser?.name || 'المعلم',
-          grade: currentUser?.grade || 'الثالث الثانوي',
-          difficulty: aiDifficulty,
-          durationMinutes: data.durationMinutes,
-          questions: data.quiz.questions,
-          createdAt: 'الآن'
-        };
-        setQuizzes([newQuiz, ...quizzes]);
+      if (data.success && data.quiz && currentUser?.schoolId) {
+        let subjectId: string | null = null;
+        const { data: existingSubject } = await supabase.from('subjects').select('id').eq('school_id', currentUser.schoolId).eq('name', aiSubject).maybeSingle();
+        if (existingSubject?.id) subjectId = existingSubject.id;
+        else {
+          const { data: createdSubject, error: subjectError } = await supabase.from('subjects')
+            .insert({ school_id: currentUser.schoolId, name: aiSubject }).select('id').single();
+          if (subjectError) throw subjectError;
+          subjectId = createdSubject.id;
+        }
+        const quizTitle = data.quiz.quizTitle || aiTopic || 'اختبار مستخرج من ملف PDF';
+        const { data: savedQuiz, error: quizError } = await supabase.from('quizzes').insert({
+          school_id: currentUser.schoolId, created_by: currentUser.id, subject_id: subjectId,
+          title: quizTitle, difficulty: aiDifficulty, duration_minutes: data.durationMinutes || aiDurationMinutes,
+          status: 'draft', description: 'تم إنشاؤه بمساعدة الذكاء الاصطناعي'
+        }).select('id').single();
+        if (quizError || !savedQuiz) throw quizError || new Error('تعذر حفظ الاختبار.');
+        const questionRows = (data.quiz.questions || []).map((question: Question, index: number) => ({
+          quiz_id: savedQuiz.id, question_text: question.questionText, question_type: 'single_choice',
+          options: question.options, points: 1, sort_order: index, explanation: question.explanation || null
+        }));
+        const { data: savedQuestions, error: questionsError } = await supabase.from('quiz_questions')
+          .insert(questionRows).select('id, sort_order');
+        if (questionsError || !savedQuestions) throw questionsError || new Error('تعذر حفظ الأسئلة.');
+        const answerRows = savedQuestions.map((saved: any) => ({
+          question_id: saved.id,
+          correct_option_index: data.quiz.questions[saved.sort_order]?.correctIndex ?? 0
+        }));
+        const { error: keysError } = await supabase.from('quiz_answer_keys').insert(answerRows);
+        if (keysError) throw keysError;
         setShowAiQuizModal(false);
         setAiTopic('');
         setAiSourceText('');
-        alert('✨ تم توليد الاختبار وتصحيحه تلقائياً بنجاح!');
+        setActiveTab('quizzes');
+        alert('تم حفظ الاختبار والأسئلة ومفاتيح الإجابة في قاعدة البيانات كمسودة. انشره بعد مراجعته.');
       }
     } catch (err) {
       console.error(err);
