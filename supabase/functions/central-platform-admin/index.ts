@@ -74,6 +74,7 @@ Deno.serve(async (req: Request) => {
       set_user_status: "manage_users",
       create_platform_admin: "manage_platform_admins",
       update_platform_admin: "manage_platform_admins",
+      update_system_settings: "manage_system_settings",
     };
     const permission = required[action];
     if (action !== "snapshot" && !permission) return json({ error: "العملية المطلوبة غير مدعومة." }, 400);
@@ -81,16 +82,17 @@ Deno.serve(async (req: Request) => {
     if (permission && !hasPermission(permissions, permission)) return json({ error: "ليس لديك الصلاحية اللازمة لتنفيذ هذه العملية." }, 403);
 
     if (action === "snapshot") {
-      const [schoolR, profilesR, classesR, platformR, activitiesR, subjects, quizzes, attempts, grades, announcements, library, schedules] = await Promise.all([
+      const [schoolR, profilesR, classesR, platformR, activitiesR, settingsR, subjects, quizzes, attempts, grades, announcements, library, schedules] = await Promise.all([
         fetchAll(admin, "schools", "id,name,city,address,phone,email,is_active,is_listed,created_at", "created_at"),
         fetchAll(admin, "profiles", "id,full_name,role,school_id,phone,is_active,is_suspended,created_at", "created_at"),
         fetchAll(admin, "classes", "id,school_id"),
         fetchAll(admin, "platform_admins", "user_id,permissions,is_active,note,created_at,created_by,updated_at", "created_at"),
         admin.from("audit_logs").select("id,school_id,actor_id,action,entity_table,entity_id,metadata,created_at").order("created_at", { ascending: false }).limit(30),
+        permissions.manage_system_settings ? admin.from("platform_settings").select("key,value,description,updated_at").order("key") : Promise.resolve({ data: [], error: null }),
         count(admin, "subjects"), count(admin, "quizzes"), count(admin, "quiz_attempts"), count(admin, "grade_records"),
         count(admin, "announcements"), count(admin, "learning_library_items"), count(admin, "class_schedules"),
       ]);
-      for (const result of [schoolR, profilesR, classesR, platformR, activitiesR]) if (result.error) throw result.error;
+      for (const result of [schoolR, profilesR, classesR, platformR, activitiesR, settingsR]) if (result.error) throw result.error;
       const schoolRows = schoolR.data || [];
       const profiles = profilesR.data || [];
       const classRows = classesR.data || [];
@@ -146,6 +148,9 @@ Deno.serve(async (req: Request) => {
         users: (canSeeAnalytics || hasPermission(permissions, "manage_users")) ? users : [],
         admins: hasPermission(permissions, "manage_platform_admins") ? admins : [],
         recent_activity: canSeeAnalytics ? activity : [],
+        settings: hasPermission(permissions, "manage_system_settings")
+          ? Object.fromEntries((settingsR.data || []).map((row: any) => [row.key, row.value]))
+          : {},
         my_permissions: permissions,
       });
     }
@@ -240,6 +245,28 @@ Deno.serve(async (req: Request) => {
       await audit(admin, caller.id, "platform_admin_invited", "platform_admins", invited.user.id, null, { full_name: fullName, email, permissions: newPermissions });
       createdAuthUserId = null;
       return json({ success: true, fullName, email, invitationSent: true }, 201);
+    }
+
+    if (action === "update_system_settings") {
+      const input = body.settings && typeof body.settings === "object" ? body.settings as Record<string, unknown> : {};
+      const definitions: Record<string, { max: number; required?: boolean; email?: boolean; description: string }> = {
+        platform_name: { max: 80, required: true, description: "اسم المنصة" },
+        support_email: { max: 160, email: true, description: "بريد الدعم الفني" },
+        support_phone: { max: 40, description: "هاتف الدعم الفني" },
+        announcement_banner: { max: 500, description: "رسالة عامة في صفحة الدخول" },
+      };
+      const rows: any[] = [];
+      for (const [key, definition] of Object.entries(definitions)) {
+        const value = String(input[key] ?? "").trim();
+        if (definition.required && value.length < 3) return json({ error: "اسم المنصة يجب أن يحتوي على ثلاثة أحرف على الأقل." }, 400);
+        if (value.length > definition.max) return json({ error: "قيمة أحد الإعدادات أطول من الحد المسموح." }, 400);
+        if (definition.email && value && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) return json({ error: "بريد الدعم الفني غير صحيح." }, 400);
+        rows.push({ key, value, description: definition.description, updated_by: caller.id, updated_at: new Date().toISOString() });
+      }
+      const { error } = await admin.from("platform_settings").upsert(rows, { onConflict: "key" });
+      if (error) throw error;
+      await audit(admin, caller.id, "platform_system_settings_updated", "platform_settings", null, null, { changed_keys: rows.map(row => row.key) });
+      return json({ success: true, settings: Object.fromEntries(rows.map(row => [row.key, row.value])) });
     }
 
     if (action === "update_platform_admin") {
