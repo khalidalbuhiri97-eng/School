@@ -118,11 +118,15 @@ Deno.serve(async (req: Request) => {
     const { data: manager, error: managerError } = await admin.from("profiles").select("school_id,role,is_active,is_suspended").eq("id", caller.id).single();
     if (managerError || !manager?.school_id || manager.is_active !== true || manager.is_suspended === true) return json({ error: "An active school account is required" }, 403);
     let canManageStaff = manager.role === "admin";
+    if (!canManageStaff && action === "send_notification") {
+      const { data: grant } = await admin.from("school_staff_permissions").select("id").eq("school_id", manager.school_id).eq("user_id", caller.id).contains("permissions", { manage_notifications: true }).maybeSingle();
+      canManageStaff = Boolean(grant);
+    }
     if (!canManageStaff) {
       const { data: grant } = await admin.from("school_staff_permissions").select("id").eq("school_id", manager.school_id).eq("user_id", caller.id).contains("permissions", { manage_staff: true }).maybeSingle();
       canManageStaff = Boolean(grant);
     }
-    if (!canManageStaff) return json({ error: "لا تملك صلاحية إدارة دعوات وحسابات المدرسة." }, 403);
+    if (!canManageStaff) return json({ error: "لا تملك صلاحية تنفيذ هذه العملية الإدارية." }, 403);
 
     if (action === "send_notification") {
       let allowed = manager.role === "admin";
