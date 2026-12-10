@@ -183,8 +183,9 @@ export default function App() {
     let schoolName = '';
     let schoolLogo = '';
     if (profile.school_id) {
-      const { data: school, error: schoolError } = await supabase.from('schools').select('name,logo_path').eq('id', profile.school_id).single();
+      const { data: school, error: schoolError } = await supabase.from('schools').select('name,logo_path,is_active').eq('id', profile.school_id).single();
       if (schoolError) throw schoolError;
+      if (!school.is_active) throw new Error('هذه المدرسة موقوفة حالياً من إدارة المنصة. يرجى التواصل مع الدعم.');
       schoolName = school.name;
       schoolLogo = school.logo_path || '';
     }
