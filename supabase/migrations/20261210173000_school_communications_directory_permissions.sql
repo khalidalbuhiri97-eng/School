@@ -115,3 +115,18 @@ drop policy if exists lessons_staff_update on public.lessons;
 create policy lessons_staff_update on public.lessons for update to authenticated using (
  school_id=public.current_school_id() and (public.current_app_role()='admin' or public.has_school_permission('manage_lessons') or teacher_id=auth.uid())
 ) with check(school_id=public.current_school_id());
+
+create or replace function public.notify_school_contact_request() returns trigger language plpgsql security definer set search_path='' as $$
+declare v_manager uuid; v_school_name text;
+begin
+ if tg_op='INSERT' then
+  select p.id into v_manager from public.profiles p where p.school_id=new.to_school_id and p.role='admin' and p.is_active=true and coalesce(p.is_suspended,false)=false limit 1;
+  select s.name into v_school_name from public.schools s where s.id=new.from_school_id;
+  if v_manager is not null then insert into public.notifications(school_id,user_id,title,body,notification_type,related_table,related_id) values(new.to_school_id,v_manager,'رسالة من مدرسة أخرى',coalesce(v_school_name,'مدرسة')||': '||new.subject,'school_contact','school_contact_requests',new.id);end if;
+ elsif tg_op='UPDATE' and new.response is distinct from old.response and new.response is not null then
+  insert into public.notifications(school_id,user_id,title,body,notification_type,related_table,related_id) values(new.from_school_id,new.sender_id,'رد من إدارة المدرسة',left(new.response,240),'school_contact_reply','school_contact_requests',new.id);
+ end if;return new;
+end;$$;
+drop trigger if exists school_contact_notify on public.school_contact_requests;
+create trigger school_contact_notify after insert or update of response on public.school_contact_requests for each row execute function public.notify_school_contact_request();
+do $$ begin if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='school_contact_requests') then alter publication supabase_realtime add table public.school_contact_requests; end if; end$$;
