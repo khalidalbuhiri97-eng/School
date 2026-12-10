@@ -94,6 +94,10 @@ interface ChatMessage {
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [platformName, setPlatformName] = useState('نظام التعليم عن بعد للمدارس الثانوية');
+  const [platformBanner, setPlatformBanner] = useState('');
+  const [supportEmail, setSupportEmail] = useState('');
+  const [supportPhone, setSupportPhone] = useState('');
 
   // Auth screen mode: 'login' or 'register'
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -153,6 +157,22 @@ export default function App() {
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [newMessageText, setNewMessageText] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    const loadPlatformSettings = async () => {
+      const { data, error } = await supabase.from('platform_settings').select('key,value')
+        .in('key', ['platform_name','support_email','support_phone','announcement_banner']);
+      if (error || !alive) return;
+      const values = Object.fromEntries((data || []).map((row: any) => [row.key, String(row.value ?? '')]));
+      if (values.platform_name) setPlatformName(values.platform_name);
+      setSupportEmail(values.support_email || '');
+      setSupportPhone(values.support_phone || '');
+      setPlatformBanner(values.announcement_banner || '');
+    };
+    void loadPlatformSettings();
+    return () => { alive = false; };
+  }, []);
 
   // Authenticate users through Supabase; role is always loaded from the protected profile row.
   const loadAuthenticatedProfile = async (userId: string, metadata: any = {}) => {
@@ -466,8 +486,9 @@ export default function App() {
             <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-white shadow-lg mb-4">
               <GraduationCap className="w-9 h-9" />
             </div>
-            <h1 className="text-2xl font-black bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">نظام التعليم عن بعد للمدارس الثانوية</h1>
+            <h1 className="text-2xl font-black bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">{platformName}</h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">منصة تعليمية متكاملة لإدارة المقررات، الاختبارات الذكية، وحسابات الطلاب</p>
+            {platformBanner && <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs leading-6 text-indigo-800">{platformBanner}</div>}
           </div>
 
           <div className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs leading-6 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
@@ -580,8 +601,9 @@ export default function App() {
             </form>
           )}
 
-          <div className="mt-6 text-center text-xs text-slate-400">
-            نظام التعليم عن بعد للمدارس الثانوية © 2026
+          <div className="mt-6 space-y-1 text-center text-xs text-slate-400">
+            <p>{platformName} © 2026</p>
+            {(supportEmail || supportPhone) && <p>الدعم الفني: {supportEmail}{supportEmail && supportPhone ? ' · ' : ''}{supportPhone}</p>}
           </div>
         </div>
       </div>
