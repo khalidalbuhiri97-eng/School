@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './lib/supabase';
+import SchoolOperations from './SchoolOperations';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -113,18 +114,13 @@ export default function App() {
   const [showPrincipalWordModal, setShowPrincipalWordModal] = useState<boolean>(false);
   const [showCreateCourseModal, setShowCreateCourseModal] = useState<boolean>(false);
 
-  const [courses, setCourses] = useState<Course[]>([
-    { id: 'crs-1', courseName: 'الرياضيات المتقدمة (التفاضل)', grade: 'الصف الثالث الثانوي', assignedTeacher: 'أ. فاطمة العمري', status: 'active' },
-    { id: 'crs-2', courseName: 'الفيزياء النووية وميكانيكا الكم', grade: 'الصف الثالث الثانوي', assignedTeacher: 'د. أحمد القحطاني', status: 'active' }
-  ]);
+  const [courses, setCourses] = useState<Course[]>([]);
 
   const [newCourseName, setNewCourseName] = useState('');
   const [newCourseGrade, setNewCourseGrade] = useState('الصف الثالث الثانوي');
   const [newCourseTeacher, setNewCourseTeacher] = useState('أ. فاطمة العمري');
 
-  const [principalWord, setPrincipalWord] = useState<string>(() => {
-    return localStorage.getItem('elearn_principal_word') || 'أبنائنا الطلاب وزميلاتي وزملائي المعلمين، نتمنى لكم فصلاً دراسياً متميزاً مليئاً بالجد والاجتهاد والتميز الأكاديمي.';
-  });
+  const [principalWord, setPrincipalWord] = useState<string>('مرحباً بكم في منصتنا التعليمية.');
   const [tempPrincipalWord, setTempPrincipalWord] = useState(principalWord);
 
   const [aiTopic, setAiTopic] = useState('');
@@ -135,32 +131,7 @@ export default function App() {
   const [aiDurationMinutes, setAiDurationMinutes] = useState(5);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const [quizzes, setQuizzes] = useState<Quiz[]>([
-    {
-      id: 'q-1',
-      quizTitle: 'اختبار التفاضل وتطبيقات المشتقات الشامل (MCQ)',
-      subject: 'الرياضيات المتقدمة',
-      teacherName: 'أ. فاطمة العمري',
-      grade: 'الصف الثالث الثانوي',
-      difficulty: 'متوسط',
-      durationMinutes: 5,
-      createdAt: 'اليوم',
-      questions: [
-        {
-          questionText: 'ما هي مشتقة الدالة f(x) = 3x² + 5x - 2 ؟',
-          options: ['6x + 5', '3x + 5', '6x² + 5', '6x - 2'],
-          correctIndex: 0,
-          explanation: 'مشتقة 3x² هي 6x ومشتقة 5x هي 5 والثابت صفر.'
-        },
-        {
-          questionText: 'ما هي قيمة النهاية lim (x² - 4)/(x - 2) عندما x تؤول إلى 2 ؟',
-          options: ['2', '4', 'صفر', 'غير موجودة'],
-          correctIndex: 1,
-          explanation: 'بتحليل البسط (x-2)(x+2) واختصار (x-2) ينتج x+2 وعند التعويض بـ 2 يصبح الناتج 4.'
-        }
-      ]
-    }
-  ]);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
 
   const [activeExam, setActiveExam] = useState<Quiz | null>(null);
   const [examAnswers, setExamAnswers] = useState<Record<number, number>>({});
@@ -168,18 +139,11 @@ export default function App() {
   const [examSubmitted, setExamSubmitted] = useState<boolean>(false);
   const [examScore, setExamScore] = useState<number>(0);
 
-  const [examResults, setExamResults] = useState<ExamResult[]>([
-    { id: 'res-1', quizTitle: 'اختبار الفيزياء النووية القصير', subject: 'الفيزياء', score: 92, date: 'قبل يومين', status: 'excellent' }
-  ]);
+  const [examResults, setExamResults] = useState<ExamResult[]>([]);
 
-  const [lessons, setLessons] = useState<Lesson[]>([
-    { id: 'les-1', title: 'مقدمة في حساب التفاضل والتكامل', subject: 'الرياضيات', teacher: 'أ. فاطمة العمري', type: 'video', url: '#', downloaded: false },
-    { id: 'les-2', title: 'تطبيقات الكهرومغناطيسية والفيزياء الحديثة', subject: 'الفيزياء', teacher: 'د. أحمد القحطاني', type: 'pdf', url: '#', downloaded: true }
-  ]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
 
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    { id: 'msg-1', sender: 'أ. فاطمة العمري', role: 'معلم', text: 'أهلاً بكم يا طلاب الصف الثالث الثانوي، يرجى تسليم الواجب الأول قبل يوم الخميس.', time: '10:30 ص' }
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [newMessageText, setNewMessageText] = useState('');
 
   // Authenticate users through Supabase; role is always loaded from the protected profile row.
@@ -648,6 +612,15 @@ export default function App() {
             <MessageSquare className="w-4 h-4" />
             نقاش الفصل والمجتمع
           </button>
+          {['admin','vice_principal','secretary','academic_supervisor','registrar','teacher'].includes(currentUser.role) && (
+            <button
+              onClick={() => setActiveTab('operations')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'operations' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+            >
+              <Building2 className="w-4 h-4" />
+              إدارة المدرسة الشاملة
+            </button>
+          )}
           {currentUser.role === 'admin' && (
             <button
               onClick={() => setActiveTab('admin')}
@@ -1014,7 +987,7 @@ export default function App() {
                   <input required type="email" value={staffEmail} onChange={e=>setStaffEmail(e.target.value)} placeholder="البريد الإلكتروني" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"/>
                   <input required type="password" minLength={8} value={staffPassword} onChange={e=>setStaffPassword(e.target.value)} placeholder="كلمة مرور مؤقتة (8 أحرف على الأقل)" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"/>
                   <select value={staffRole} onChange={e=>setStaffRole(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
-                    <option value="vice_principal">وكيل المدرسة</option><option value="secretary">سكرتارية</option><option value="academic_supervisor">مشرف أكاديمي</option><option value="registrar">مسؤول شؤون الطلاب</option><option value="teacher">معلم</option><option value="student">طالب</option>
+                    <option value="vice_principal">وكيل المدرسة</option><option value="secretary">سكرتارية</option><option value="academic_supervisor">مشرف أكاديمي</option><option value="registrar">مسؤول شؤون الطلاب</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option>
                   </select>
                   {['vice_principal','secretary','academic_supervisor','registrar'].includes(staffRole) && <div className="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50 p-4">
                     <div className="mb-3 text-sm font-black text-blue-900">الصلاحيات التي تفوضها لهذا المسؤول</div>
@@ -1038,6 +1011,7 @@ export default function App() {
             </div>
           </div>
         )}
+        {activeTab === 'operations' && <SchoolOperations user={currentUser} />}
       </main>
 
       {/* AI QUIZ GENERATOR MODAL */}
