@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { supabase } from './lib/supabase';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
   Video, FileText, CheckCircle, Clock, AlertTriangle, 
@@ -22,6 +23,7 @@ interface UserProfile {
 }
 
 interface Question {
+  id: string;
   questionText: string;
   options: string[];
   correctIndex: number;
@@ -60,23 +62,22 @@ interface ChatMessage {
 
 export default function App() {
   // Authentication state: if null, show Secure Login Screen (Roles come strictly from login, no manual editing!)
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('sallou_auth_user');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState('');
+  const [activeAttemptId, setActiveAttemptId] = useState<string | null>(null);
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [loginRole, setLoginRole] = useState<UserRole>('student');
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [showAiQuizModal, setShowAiQuizModal] = useState<boolean>(false);
   const [showPrincipalWordModal, setShowPrincipalWordModal] = useState<boolean>(false);
 
-  const [principalWord, setPrincipalWord] = useState<string>(() => {
-    return localStorage.getItem('sallou_principal_word') || 'أبنائنا الطلاب وزميلاتي وزملائي المعلمين، نتمنى لكم فصلاً دراسياً متميزاً مليئاً بالجد والاجتهاد والالتزام بالاختبارات الإلكترونية.';
-  });
+  const [principalWord, setPrincipalWord] = useState<string>('');
   const [tempPrincipalWord, setTempPrincipalWord] = useState(principalWord);
 
   const [aiTopic, setAiTopic] = useState('');
@@ -87,32 +88,7 @@ export default function App() {
   const [aiDurationMinutes, setAiDurationMinutes] = useState(5);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const [quizzes, setQuizzes] = useState<Quiz[]>([
-    {
-      id: 'q-1',
-      quizTitle: 'اختبار التفاضل وتطبيقات المشتقات الشامل (MCQ)',
-      subject: 'الرياضيات المتقدمة',
-      teacherName: 'أ. فاطمة العمري',
-      grade: 'الصف الثالث الثانوي',
-      difficulty: 'متوسط',
-      durationMinutes: 5,
-      createdAt: 'اليوم',
-      questions: [
-        {
-          questionText: 'ما هي مشتقة الدالة f(x) = 3x² + 5x - 2 ؟',
-          options: ['6x + 5', '3x + 5', '6x² + 5', '6x - 2'],
-          correctIndex: 0,
-          explanation: 'مشتقة 3x² هي 6x ومشتقة 5x هي 5 والثابت صفر.'
-        },
-        {
-          questionText: 'معدل التغير اللحظي للدالة يعبر هندسياً عن:',
-          options: ['مساحة المنحنى', 'ميل المماس للمنحنى عند نقطة', 'نقطة الانقلاب', 'المقطع الصادي'],
-          correctIndex: 1,
-          explanation: 'المشتقة الأولى تمثل هندسياً ميل المماس للمنحنى.'
-        }
-      ]
-    }
-  ]);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
 
   const [activeExam, setActiveExam] = useState<Quiz | null>(null);
   const [selectedAnswers, setSelectedAnswers] = useState<number[]>([]);
@@ -120,13 +96,9 @@ export default function App() {
   const [examFinished, setExamFinished] = useState(false);
   const [examScore, setExamScore] = useState(0);
 
-  const [lessons, setLessons] = useState<Lesson[]>([
-    { id: '1', title: 'التفاضل والمشتقات العليا', subject: 'الرياضيات', teacher: 'أ. فاطمة العمري', type: 'video', url: 'https://zoom.us', downloaded: false }
-  ]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: '1', sender: 'أ. فاطمة العمري', role: 'معلم المادة', text: 'أهلاً بكم في نظام سُلو للاختبارات الذكية.', time: '10:00 ص' }
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
 
   useEffect(() => {
@@ -140,16 +112,60 @@ export default function App() {
   }, [activeExam, totalSecondsLeft, examFinished]);
 
   useEffect(() => {
-    if (currentUser) {
-      localStorage.setItem('sallou_auth_user', JSON.stringify(currentUser));
-    } else {
-      localStorage.removeItem('sallou_auth_user');
-    }
-  }, [currentUser]);
+    let alive = true;
+    const hydrate = async (userId: string) => {
+      const { data, error } = await supabase.from('profiles')
+        .select('id,full_name,role,school_id,grade_level,academic_track,avatar_path,is_active,schools(name)')
+        .eq('id', userId).single();
+      if (!alive) return;
+      if (error || !data || !data.is_active) {
+        setAuthError(error?.message || 'الحساب غير مفعّل أو لا يوجد ملف مستخدم.');
+        setCurrentUser(null);
+      } else {
+        const { data: authData } = await supabase.auth.getUser();
+        setCurrentUser({ id:data.id, name:data.full_name, role:data.role as UserRole, email:authData.user?.email || '',
+          schoolName:(data.schools as any)?.name || '', grade:data.grade_level || '', track:data.academic_track || '', avatar:data.avatar_path || '' });
+      }
+      setAuthLoading(false);
+    };
+    supabase.auth.getSession().then(({data,error}) => {
+      if (error) setAuthError(error.message);
+      if (data.session) void hydrate(data.session.user.id); else if (alive) setAuthLoading(false);
+    });
+    const {data: listener} = supabase.auth.onAuthStateChange((_event,session) => {
+      if (session) void hydrate(session.user.id);
+      else if (alive) { setCurrentUser(null); setQuizzes([]); setLessons([]); setMessages([]); setAuthLoading(false); }
+    });
+    return () => { alive=false; listener.subscription.unsubscribe(); };
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem('sallou_principal_word', principalWord);
-  }, [principalWord]);
+    if (!currentUser) return;
+    let alive = true;
+    const load = async () => {
+      setDataLoading(true); setDataError('');
+      const [qr,lr,sr] = await Promise.all([
+        supabase.from('quizzes').select('id,title,difficulty,duration_minutes,created_at,subjects(name),quiz_questions(id,question_text,options,sort_order,points)')
+          .eq('status','published').order('created_at',{ascending:false}),
+        supabase.from('lessons').select('id,title,content_type,storage_path,external_url,subjects(name),profiles(full_name)')
+          .eq('is_published',true).order('created_at',{ascending:false}),
+        supabase.from('school_settings').select('principal_message').maybeSingle()
+      ]);
+      if (!alive) return;
+      if (qr.error) setDataError(qr.error.message);
+      else setQuizzes((qr.data||[]).map((q:any)=>({id:q.id,quizTitle:q.title,subject:q.subjects?.name||'',teacherName:'',grade:'',
+        difficulty:q.difficulty,durationMinutes:q.duration_minutes,createdAt:q.created_at,
+        questions:(q.quiz_questions||[]).sort((a:any,b:any)=>a.sort_order-b.sort_order)
+          .map((v:any)=>({id:v.id,questionText:v.question_text,options:Array.isArray(v.options)?v.options:[],correctIndex:-1,explanation:''}))})));
+      if (lr.error) setDataError(lr.error.message);
+      else setLessons((lr.data||[]).map((v:any)=>({id:v.id,title:v.title,subject:v.subjects?.name||'',teacher:v.profiles?.full_name||'',
+        type:v.content_type==='video'?'video':v.content_type==='live'?'live':'pdf',url:v.external_url||v.storage_path||'',downloaded:false})));
+      if (!sr.error) setPrincipalWord(sr.data?.principal_message||'');
+      setDataLoading(false);
+    };
+    void load();
+    return ()=>{alive=false;};
+  },[currentUser?.id]);
 
   useEffect(() => {
     if (darkMode) {
@@ -159,98 +175,52 @@ export default function App() {
     }
   }, [darkMode]);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Role is strictly assigned from login credentials/selection
-    const newUser: UserProfile = {
-      id: 'usr-' + Date.now(),
-      name: loginEmail ? loginEmail.split('@')[0] : (loginRole === 'admin' ? 'مدير النظام' : loginRole === 'teacher' ? 'المعلم المعتمد' : 'الطالب المسجل'),
-      role: loginRole,
-      email: loginEmail || `${loginRole}@sallou.edu.sa`,
-      schoolName: 'مدرسة الملك فهد الثانوية النموذجية',
-      grade: 'الصف الثالث الثانوي',
-      track: 'المسار العلمي الطبيعي',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
-    };
-    setCurrentUser(newUser);
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault(); setAuthError(''); setAuthLoading(true);
+    const {error} = await supabase.auth.signInWithPassword({email:loginEmail.trim(),password:loginPassword});
+    if (error) {setAuthError(error.message);setAuthLoading(false);}
   };
 
-  const handleLogout = () => {
-    setCurrentUser(null);
-    localStorage.removeItem('sallou_auth_user');
-  };
+  const handleLogout = async () => { await supabase.auth.signOut(); setCurrentUser(null); setActiveTab('home'); };
 
-  const handleDownloadLesson = (lesson: Lesson) => {
+  const handleDownloadLesson = async (lesson: Lesson) => {
     try {
-      const fileContent = `=== نظام سُلو التعليمي ===\nعنوان الدرس: ${lesson.title}\nالمادة: ${lesson.subject}\nالمعلم: ${lesson.teacher}\nحالة التحميل: متاح بدون إنترنت (Offline Cache)`;
-      const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${lesson.title.replace(/\s+/g, '_')}_sallou.txt`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      setLessons(lessons.map(l => l.id === lesson.id ? { ...l, downloaded: true } : l));
-      alert('✅ تم تنزيل الدرس وحفظه في خزنقتك المحلية بنجاح!');
-    } catch (err) {
-      console.error('Download failed:', err);
-      alert('⚠️ فشل التنزيل، يرجى التأكد من سماح المتصفح بتنزيل الملفات.');
-    }
+      if (lesson.url.startsWith('https://')) { window.open(lesson.url,'_blank','noopener,noreferrer'); return; }
+      const {data,error}=await supabase.storage.from('school-materials').createSignedUrl(lesson.url,300);
+      if(error||!data?.signedUrl) throw error||new Error('رابط الملف غير متاح');
+      window.open(data.signedUrl,'_blank','noopener,noreferrer');
+    } catch(error) {console.error(error);alert('تعذر فتح الملف. تحقق من مسار الملف وصلاحيات التخزين.');}
   };
 
   const handleGenerateAiQuiz = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!aiTopic && !aiSourceText) return;
-    setIsGenerating(true);
+    e.preventDefault(); if(!aiTopic.trim()&&!aiSourceText.trim())return; setIsGenerating(true);
     try {
-      const res = await fetch('/api/ai/generate-quiz', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          topic: aiTopic || 'ملف PDF المرفق', 
-          sourceText: aiSourceText,
-          grade: currentUser?.grade, 
-          difficulty: aiDifficulty,
-          count: aiQuestionCount, 
-          durationMinutes: aiDurationMinutes 
-        })
-      });
-      const data = await res.json();
-      if (data.success && data.quiz) {
-        const newQuiz: Quiz = {
-          id: Date.now().toString(),
-          quizTitle: data.quiz.quizTitle || aiTopic || 'اختبار مستخرج من ملف PDF',
-          subject: aiSubject,
-          teacherName: currentUser?.name || 'المعلم',
-          grade: currentUser?.grade || 'الثالث الثانوي',
-          difficulty: aiDifficulty,
-          durationMinutes: data.durationMinutes,
-          questions: data.quiz.questions,
-          createdAt: 'الآن'
-        };
-        setQuizzes([newQuiz, ...quizzes]);
-        setShowAiQuizModal(false);
-        setAiTopic('');
-        setAiSourceText('');
-        alert('✨ قام الذكاء الاصطناعي بقراءة الملف/النص وتوليد اختبار MCQ وتصحيحه تلقائياً بنجاح!');
-      }
-    } catch (err) {
-      console.error(err);
-      alert('حدث خطأ أثناء التوليد بالذكاء الاصطناعي.');
-    } finally {
-      setIsGenerating(false);
-    }
+      const {data:session}=await supabase.auth.getSession();
+      const response=await fetch('/api/ai/generate-quiz',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.session?.access_token||''}`},
+        body:JSON.stringify({topic:aiTopic,sourceText:aiSourceText,grade:currentUser?.grade,difficulty:aiDifficulty,count:aiQuestionCount,durationMinutes:aiDurationMinutes})});
+      const result=await response.json(); if(!response.ok||!result.success||!result.quiz?.questions?.length)throw new Error(result.error||'تعذر توليد الاختبار');
+      const {data:profile,error:profileError}=await supabase.from('profiles').select('school_id').eq('id',currentUser!.id).single();
+      if(profileError||!profile?.school_id)throw new Error('الحساب غير مرتبط بمدرسة');
+      const {data:quiz,error:quizError}=await supabase.from('quizzes').insert({school_id:profile.school_id,created_by:currentUser!.id,title:result.quiz.quizTitle||aiTopic,difficulty:aiDifficulty,duration_minutes:aiDurationMinutes,status:'draft'}).select('id').single();
+      if(quizError||!quiz)throw quizError||new Error('فشل حفظ الاختبار');
+      const rows=result.quiz.questions.map((q:any,index:number)=>({quiz_id:quiz.id,question_text:q.questionText,options:q.options,sort_order:index,explanation:q.explanation||null}));
+      const {data:questions,error:questionsError}=await supabase.from('quiz_questions').insert(rows).select('id');
+      if(questionsError||!questions)throw questionsError||new Error('فشل حفظ الأسئلة');
+      const {error:keyError}=await supabase.from('quiz_answer_keys').insert(result.quiz.questions.map((q:any,index:number)=>({question_id:questions[index].id,correct_option_index:q.correctIndex})));
+      if(keyError)throw keyError;
+      setShowAiQuizModal(false);setAiTopic('');setAiSourceText('');alert('حُفظ الاختبار كمسودة. انشره بعد المراجعة.');
+    } catch(error:any){console.error(error);alert(error.message||'حدث خطأ أثناء توليد الاختبار');}
+    finally{setIsGenerating(false);}
   };
 
-  const startExam = (quiz: Quiz) => {
-    setActiveExam(quiz);
-    setSelectedAnswers(new Array(quiz.questions.length).fill(-1));
-    setTotalSecondsLeft(quiz.durationMinutes * 60);
-    setExamFinished(false);
-    setExamScore(0);
+  const startExam = async (quiz: Quiz) => {
+    if(!currentUser||currentUser.role!=='student')return;
+    const {data:profile}=await supabase.from('profiles').select('school_id').eq('id',currentUser.id).single();
+    if(!profile?.school_id){alert('الحساب غير مرتبط بمدرسة');return;}
+    const {data:attempt,error}=await supabase.from('quiz_attempts').insert({school_id:profile.school_id,quiz_id:quiz.id,student_id:currentUser.id,status:'in_progress'}).select('id').single();
+    if(error||!attempt){alert(error?.message||'تعذر بدء الاختبار');return;}
+    setActiveAttemptId(attempt.id);setActiveExam(quiz);setSelectedAnswers(new Array(quiz.questions.length).fill(-1));
+    setTotalSecondsLeft(quiz.durationMinutes*60);setExamFinished(false);setExamScore(0);
   };
 
   const handleSelectOption = (qIdx: number, optIdx: number) => {
@@ -259,15 +229,14 @@ export default function App() {
     setSelectedAnswers(updated);
   };
 
-  const submitExam = () => {
-    if (!activeExam) return;
-    let correctCount = 0;
-    activeExam.questions.forEach((q, idx) => {
-      if (selectedAnswers[idx] === q.correctIndex) correctCount++;
-    });
-    const finalScore = Math.round((correctCount / activeExam.questions.length) * 100);
-    setExamScore(finalScore);
-    setExamFinished(true);
+  const submitExam = async () => {
+    if(!activeExam||!activeAttemptId)return;
+    const answers=activeExam.questions.map((q,index)=>({question_id:q.id,selected_option_index:selectedAnswers[index]})).filter(v=>v.selected_option_index>=0);
+    const {data:session}=await supabase.auth.getSession();
+    const response=await fetch('/api/exams/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.session?.access_token||''}`},body:JSON.stringify({attemptId:activeAttemptId,answers})});
+    const result=await response.json();
+    if(!response.ok||!result.success){alert(result.error||'تعذر تسليم الاختبار');return;}
+    setExamScore(Number(result.score||0));setExamFinished(true);
   };
 
   const formatTime = (totalSecs: number) => {
@@ -278,18 +247,11 @@ export default function App() {
 
   const sendMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputMessage.trim() || !currentUser) return;
-    setMessages([...messages, {
-      id: Date.now().toString(),
-      sender: currentUser.name,
-      role: currentUser.role === 'admin' ? 'مدير المدرسة' : currentUser.role === 'teacher' ? 'معلم المادة' : 'طالب',
-      text: inputMessage,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }]);
-    setInputMessage('');
+    alert('المحادثات ستُفعّل بعد إنشاء غرفة صفية وإضافة الأعضاء إليها.');
   };
 
   // IF NOT LOGGED IN: SHOW SECURE LOGIN GATE (Roles come strictly from login credentials)
+  if (authLoading) return <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">جارٍ تحميل النظام...</div>;
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans selection:bg-indigo-500 selection:text-white" dir="rtl">
@@ -302,42 +264,16 @@ export default function App() {
             <p className="text-xs text-slate-400">الصلاحيات والدرجات تُحدد تلقائياً بناءً على بيانات اعتماد الحساب.</p>
           </div>
 
-          <form onSubmit={handleLogin} className="flex flex-col gap-4 text-xs">
-            <div>
-              <label className="text-slate-400 mb-1.5 block font-medium">اختر صفة الدخول والصلاحيات:</label>
-              <select 
-                value={loginRole} 
-                onChange={(e) => setLoginRole(e.target.value as UserRole)}
-                className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 font-bold text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-              >
-                <option value="student">🎓 طالب (حل الاختبارات بعداد زمني)</option>
-                <option value="teacher">👩‍🏫 معلم (توليد وتصحيح اختبارات PDF عبر الذكاء الاصطناعي)</option>
-                <option value="admin">🏛️ مدير المدرسة (نشر الإعلانات وإدارة الاعتمادات)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-slate-400 mb-1.5 block font-medium">البريد الإلكتروني / اسم المستخدم:</label>
-              <div className="relative flex items-center">
-                <Mail className="absolute right-3.5 w-4 h-4 text-slate-500" />
-                <input 
-                  type="text" 
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder={loginRole === 'admin' ? 'admin@sallou.edu.sa' : loginRole === 'teacher' ? 'teacher@sallou.edu.sa' : 'student@sallou.edu.sa'}
-                  className="w-full bg-slate-800 rounded-2xl pr-10 pl-4 py-3.5 border border-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-            </div>
-
-            <button 
-              type="submit" 
-              className="w-full mt-2 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2"
-            >
-              <span>دخول آمن إلى النظام</span>
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          </form>
+          {authLoading ? <p className="text-center text-slate-400">جارٍ التحقق من الجلسة...</p> : (
+            <form onSubmit={handleLogin} className="flex flex-col gap-4 text-xs">
+              <div><label className="text-slate-400 mb-1.5 block font-medium">البريد الإلكتروني:</label>
+                <input required type="email" autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 text-slate-200" /></div>
+              <div><label className="text-slate-400 mb-1.5 block font-medium">كلمة المرور:</label>
+                <input required type="password" autoComplete="current-password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 text-slate-200" /></div>
+              {authError&&<p role="alert" className="text-red-400">{authError}</p>}
+              <button type="submit" className="w-full mt-2 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-bold shadow-lg">دخول آمن إلى النظام</button>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -517,8 +453,11 @@ export default function App() {
                 <button onClick={() => setActiveTab('quizzes')} className="text-xs text-indigo-600 font-semibold">عرض الكل</button>
               </div>
 
+              {dataLoading&&<p className="text-xs text-slate-400">جارٍ تحميل البيانات...</p>}{dataError&&<p className="text-xs text-red-500">{dataError}</p>}
               <div className="flex flex-col gap-2.5">
-                {quizzes.map((quiz) => (
+                {quizzes.length===0&&<p className="text-xs text-slate-400">لا توجد اختبارات منشورة.</p>}
+                {quizzes.length===0&&<p className="text-xs text-slate-400">لا توجد اختبارات منشورة.</p>}
+              {quizzes.map((quiz) => (
                   <div key={quiz.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-xs font-bold truncate">{quiz.quizTitle}</div>
@@ -575,6 +514,7 @@ export default function App() {
               <span className="text-[10px] text-emerald-600 font-bold">التنزيل الآمن مفعل 100%</span>
             </div>
             <div className="flex flex-col gap-3">
+              {lessons.length===0&&<p className="text-xs text-slate-400">لا توجد دروس منشورة.</p>}
               {lessons.map((lesson) => (
                 <div key={lesson.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
                   <div>
@@ -605,6 +545,7 @@ export default function App() {
             </h3>
 
             <div className="flex-1 bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs overflow-y-auto flex flex-col gap-3">
+              {messages.length===0&&<p className="text-xs text-slate-400">لا توجد محادثات لهذا الحساب حالياً.</p>}
               {messages.map((msg) => (
                 <div key={msg.id} className={`flex flex-col ${msg.sender === currentUser.name ? 'items-end' : 'items-start'}`}>
                   <div className="flex items-center gap-1 mb-1 text-[10px] text-slate-400">
@@ -639,7 +580,7 @@ export default function App() {
         {activeTab === 'profile' && (
           <div className="flex flex-col gap-4 animate-fadeIn">
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col items-center text-center">
-              <img src={currentUser.avatar} alt={currentUser.name} className="w-20 h-20 rounded-full object-cover border-4 border-indigo-500 mb-3" />
+              {currentUser.avatar&&<img src={currentUser.avatar} alt={currentUser.name} className="w-20 h-20 rounded-full object-cover border-4 border-indigo-500 mb-3" />}
               <h3 className="text-base font-bold">{currentUser.name}</h3>
               <p className="text-xs text-slate-500 mb-1">{currentUser.email}</p>
               <div className="text-xs font-semibold text-indigo-600 bg-indigo-50 dark:bg-indigo-950 px-3 py-1 rounded-full mb-4">
@@ -698,9 +639,11 @@ export default function App() {
             <div className="flex justify-end pt-2">
               <button 
                 onClick={() => {
-                  setPrincipalWord(tempPrincipalWord);
-                  setShowPrincipalWordModal(false);
-                  alert('تم نشر كلمة المدير بنجاح.');
+                  const {data:profile}=await supabase.from('profiles').select('school_id').eq('id',currentUser.id).single();
+                  if(!profile?.school_id){alert('المدرسة غير محددة');return;}
+                  const {error}=await supabase.from('school_settings').upsert({school_id:profile.school_id,principal_message:tempPrincipalWord,updated_by:currentUser.id});
+                  if(error){alert(error.message);return;}
+                  setPrincipalWord(tempPrincipalWord);setShowPrincipalWordModal(false);alert('تم حفظ كلمة المدير.');
                 }} 
                 className="px-5 py-2.5 bg-amber-600 text-white rounded-2xl text-xs font-bold shadow"
               >
