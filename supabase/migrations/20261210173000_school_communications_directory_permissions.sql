@@ -230,3 +230,8 @@ drop policy if exists school_logo_update on storage.objects;
 create policy school_logo_update on storage.objects for update to authenticated using(bucket_id='school-logos' and (storage.foldername(name))[1]=(public.current_school_id())::text and (public.current_app_role()='admin' or public.has_school_permission('manage_school_profile'))) with check(bucket_id='school-logos' and (storage.foldername(name))[1]=(public.current_school_id())::text and (public.current_app_role()='admin' or public.has_school_permission('manage_school_profile')));
 drop policy if exists school_logo_delete on storage.objects;
 create policy school_logo_delete on storage.objects for delete to authenticated using(bucket_id='school-logos' and (storage.foldername(name))[1]=(public.current_school_id())::text and (public.current_app_role()='admin' or public.has_school_permission('manage_school_profile')));
+
+drop policy if exists profiles_admin_read_school on public.profiles;
+create policy profiles_admin_read_school on public.profiles for select to authenticated using (
+ school_id=public.current_school_id() and (public.current_app_role()='admin' or public.has_school_permission('manage_staff') or public.has_school_permission('manage_students') or public.has_school_permission('view_students') or public.has_school_permission('manage_attendance') or public.has_school_permission('view_attendance'))
+);
