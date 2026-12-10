@@ -203,46 +203,6 @@ export default function App() {
     return () => { mounted = false; listener.subscription.unsubscribe(); };
   }, []);
 
-  const fallbackLocalLogin = (email: string, role: UserRole) => {
-    const nameMap: Record<UserRole, string> = {
-      admin: 'د. عبدالله الشمري (مدير المدرسة)',
-      vice_principal: 'أ. خالد المطيري (وكيل الشؤون التعليمية)',
-      secretary: 'أ. سالم الدوسري (السكريتر المدرسي)',
-      academic_supervisor: 'أ. ناصر القحطاني (المشرف الأكاديمي)',
-      registrar: 'أ. فهد العمري (مسؤول القبول والتسجيل)',
-      teacher: 'أ. فاطمة العمري (معلمة الرياضيات)',
-      student: 'محمد خالد العتيبي (طالب)',
-      parent: 'خالد العتيبي (ولي أمر)'
-    };
-    const user: UserProfile = {
-      id: 'usr-' + Date.now(),
-      name: nameMap[role] || email,
-      role: role,
-      email: email || 'user@school.edu.sa',
-      schoolName: 'مدرسة الملك فهد الثانوية النموذجية',
-      grade: 'الصف الثالث الثانوي',
-      track: 'مسار علوم الحاسب والهندسة',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
-    };
-    setCurrentUser(user);
-    localStorage.setItem('elearn_auth_user', JSON.stringify(user));
-  };
-
-  const fallbackLocalRegister = (name: string, email: string, role: UserRole, schoolName: string) => {
-    const user: UserProfile = {
-      id: 'usr-' + Date.now(),
-      name: name || 'مدير المدرسة الجديد',
-      role: role,
-      email: email || 'admin@school.edu.sa',
-      schoolName: schoolName || 'مدرسة الملك فهد الثانوية النموذجية',
-      grade: 'الصف الثالث الثانوي',
-      track: 'المسار العام',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
-    };
-    setCurrentUser(user);
-    localStorage.setItem('elearn_auth_user', JSON.stringify(user));
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthNotice('');
@@ -269,17 +229,15 @@ export default function App() {
           school_address: registerSchoolAddress.trim(), school_phone: registerSchoolPhone.trim()
         } }
       });
-      if (error || !data.user) {
-        fallbackLocalRegister(registerName, registerEmail, 'admin', registerSchoolName);
+      if (error || !data.user) { setAuthNotice(error?.message || 'تعذر إنشاء حساب المدير.'); return; }
+      if (!data.session) {
+        setAuthNotice('تم إنشاء حساب المدير. تحقق من بريدك الإلكتروني لتفعيل الحساب، ثم سجّل الدخول لإكمال تأسيس المدرسة.');
+        setAuthMode('login');
         return;
       }
-      try {
-        await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
-      } catch {
-        fallbackLocalRegister(registerName, registerEmail, 'admin', registerSchoolName);
-      }
-    } catch {
-      fallbackLocalRegister(registerName, registerEmail, 'admin', registerSchoolName);
+      await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
+    } catch (error) {
+      setAuthNotice(error instanceof Error ? error.message : 'تعذر تأسيس المدرسة. حاول مرة أخرى.');
     }
   };
 
@@ -458,11 +416,12 @@ export default function App() {
           </div>
 
           <div className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs leading-6 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
-            تسجيل الدخول مخصص للحسابات المعتمدة. إنشاء حساب جديد يتم حصراً عبر رابط دعوة صادر من إدارة المدرسة.
+            تسجيل الدخول مخصص للحسابات المعتمدة. الطلاب والمعلمون والموظفون ينضمون عبر رابط دعوة من المدير.
+            <button type="button" onClick={() => setAuthMode('register')} className="mr-2 font-black underline">فتح مدرسة جديدة / تسجيل مدير</button>
           </div>
 
           {authNotice && <div className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
-          {true ? (
+          {authMode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">البريد الإلكتروني أو اسم المستخدم</label>
@@ -501,6 +460,8 @@ export default function App() {
             </form>
           ) : (
             <form onSubmit={handleRegister} className="space-y-4">
+              <button type="button" onClick={() => setAuthMode('login')} className="mb-2 text-xs font-bold text-indigo-600 underline">العودة إلى تسجيل الدخول</button>
+              <div className="rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-800">هذه الصفحة مخصصة لتأسيس مدرسة جديدة وإنشاء حساب مديرها الأول. بعد التأسيس، يصدر المدير روابط الدعوة لبقية المستخدمين.</div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">الاسم الكامل</label>
                 <div className="relative">
