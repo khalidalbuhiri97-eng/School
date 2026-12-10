@@ -715,10 +715,10 @@ export default function App() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans selection:bg-indigo-500 selection:text-white" dir="rtl">
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans selection:bg-blue-500 selection:text-white" dir="rtl">
         <div className="w-full max-w-md bg-slate-900 rounded-3xl p-8 border border-slate-800 shadow-2xl flex flex-col gap-6">
           <div className="flex flex-col items-center text-center gap-2">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-lg mb-2">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-600 flex items-center justify-center text-white shadow-lg mb-2">
               <Lock className="w-7 h-7" />
             </div>
             <h1 className="text-xl font-bold tracking-tight">تسجيل الدخول - نظام سُلو الذكي</h1>
@@ -737,7 +737,7 @@ export default function App() {
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="name@sallou.edu.sa"
-                  className="w-full bg-slate-800 rounded-2xl pr-10 pl-4 py-3.5 border border-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-slate-800 rounded-2xl pr-10 pl-4 py-3.5 border border-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
             </div>
@@ -751,11 +751,11 @@ export default function App() {
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="أدخل كلمة المرور"
-                className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full bg-slate-800 rounded-2xl px-4 py-3.5 border border-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
             {loginError && <p role="alert" className="text-rose-400 text-xs leading-6">{loginError}</p>}
-            <button type="submit" disabled={isSigningIn} className="w-full mt-2 py-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
+            <button type="submit" disabled={isSigningIn} className="w-full mt-2 py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
               <span>{isSigningIn ? 'جارٍ التحقق...' : 'دخول النظام'}</span>
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -766,18 +766,18 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white pb-20 lg:pb-0" dir="rtl">
+    <div className="min-h-screen bg-[#f5f7fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-blue-500 selection:text-white pb-20 lg:pb-0" dir="rtl">
       
       {/* Header */}
       <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-600 flex items-center justify-center text-white shadow-md shadow-blue-600/30">
             <GraduationCap className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
               <span>نظام سُلو الذكي</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-semibold">{currentUser.schoolName}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 font-semibold">{currentUser.schoolName}</span>
             </h1>
             <p className="text-[10px] text-slate-500 dark:text-slate-400">
               {currentUser.role === 'admin' && '🏛️ مدير المدرسة (لوحة الإدارة الاحترافية)'}
@@ -789,7 +789,7 @@ export default function App() {
 
         <div className="flex items-center gap-2">
           <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-600" />}
           </button>
           <button onClick={handleLogout} className="flex items-center gap-1 bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-red-200 dark:border-red-800" title="خروج">
             <LogOut className="w-3.5 h-3.5" />
@@ -800,7 +800,7 @@ export default function App() {
 
       <div className="flex flex-1 min-w-0">
       <aside className="hidden lg:flex w-64 shrink-0 flex-col border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-6 sticky top-[65px] h-[calc(100vh-65px)]">
-        <div className="mb-7 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 p-4"><div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-extrabold"><GraduationCap className="w-5 h-5"/> سُلو التعليمي</div><p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 leading-5">مساحتك التعليمية والإدارية في مكان واحد</p></div>
+        <div className="mb-7 rounded-2xl bg-blue-50 dark:bg-blue-950/50 p-4"><div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 font-extrabold"><GraduationCap className="w-5 h-5"/> سُلو التعليمي</div><p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 leading-5">مساحتك التعليمية والإدارية في مكان واحد</p></div>
         <p className="px-3 mb-2 text-[10px] font-bold tracking-widest text-slate-400">القائمة الرئيسية</p>
         <nav className="flex flex-col gap-1">
           <button onClick={() => setActiveTab('home')} className={`side-nav-item ${activeTab === 'home' ? 'side-nav-active' : ''}`}><LayoutDashboard className="w-4 h-4"/>الرئيسية</button>
@@ -822,7 +822,7 @@ export default function App() {
                 <>
                   <div className="flex items-center justify-between border-b border-slate-700 pb-3 sticky top-0 bg-white dark:bg-slate-900 z-10 pt-1">
                     <div>
-                      <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-400 px-2 py-0.5 rounded font-semibold">{activeExam.subject} ({activeExam.difficulty})</span>
+                      <span className="text-[10px] bg-blue-50 dark:bg-blue-950 text-blue-400 px-2 py-0.5 rounded font-semibold">{activeExam.subject} ({activeExam.difficulty})</span>
                       <h3 className="text-sm font-bold mt-1">{activeExam.quizTitle}</h3>
                     </div>
                     <div className="flex items-center gap-1.5 bg-red-500/20 text-red-400 px-3 py-1.5 rounded-2xl font-mono text-sm font-bold">
@@ -835,14 +835,14 @@ export default function App() {
                     {activeExam.questions.map((q, qIdx) => (
                       <div key={qIdx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-col gap-3">
                         <div className="text-xs font-bold leading-relaxed">
-                          <span className="text-indigo-600 ml-1">س {qIdx + 1}:</span> {q.questionText}
+                          <span className="text-blue-600 ml-1">س {qIdx + 1}:</span> {q.questionText}
                         </div>
                         <div className="grid grid-cols-1 gap-2">
                           {q.options.map((opt, optIdx) => (
                             <button
                               key={optIdx}
                               onClick={() => handleSelectOption(qIdx, optIdx)}
-                              className={`p-3 rounded-xl text-right text-xs font-medium border transition-all flex items-center justify-between ${selectedAnswers[qIdx] === optIdx ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100'}`}
+                              className={`p-3 rounded-xl text-right text-xs font-medium border transition-all flex items-center justify-between ${selectedAnswers[qIdx] === optIdx ? 'bg-blue-600 text-white border-blue-600 shadow' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100'}`}
                             >
                               <span>{opt}</span>
                               <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${selectedAnswers[qIdx] === optIdx ? 'border-white bg-white/20' : 'border-slate-400'}`}>
@@ -868,7 +868,7 @@ export default function App() {
                     {examScore}%
                   </div>
                   <h3 className="text-lg font-bold">تم التصحيح الفوري وإعلان النتيجة!</h3>
-                  <button onClick={() => { setActiveExam(null); setActiveAttemptId(null); }} className="w-full py-3 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow mt-3">العودة للرئيسية</button>
+                  <button onClick={() => { setActiveExam(null); setActiveAttemptId(null); }} className="w-full py-3 bg-blue-600 text-white rounded-2xl text-xs font-bold shadow mt-3">العودة للرئيسية</button>
                 </div>
               )}
             </div>
@@ -900,10 +900,10 @@ export default function App() {
               <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-indigo-600" />
+                    <Building2 className="w-4 h-4 text-blue-600" />
                     <span>لوحة المدير: إدارة المقررات واعتماد المعلمين</span>
                   </h3>
-                  <button onClick={() => setShowCreateCourseModal(true)} className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center gap-1">
+                  <button onClick={() => setShowCreateCourseModal(true)} className="px-3 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-semibold flex items-center gap-1">
                     <Plus className="w-3.5 h-3.5" />
                     <span>إنشاء مقرر</span>
                   </button>
@@ -914,7 +914,7 @@ export default function App() {
                     <div key={crs.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border flex items-center justify-between gap-3 text-xs">
                       <div>
                         <div className="font-bold">{crs.courseName}</div>
-                        <div className="text-[10px] text-slate-500">{crs.grade} · المعلم المعتمد: <strong className="text-indigo-600">{crs.assignedTeacher}</strong></div>
+                        <div className="text-[10px] text-slate-500">{crs.grade} · المعلم المعتمد: <strong className="text-blue-600">{crs.assignedTeacher}</strong></div>
                       </div>
                       <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 dark:bg-emerald-950">
                         معتمد
@@ -926,7 +926,7 @@ export default function App() {
             )}
 
             {/* Role Card */}
-            <div className="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 rounded-3xl p-5 text-white shadow-xl relative overflow-hidden">
+            <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700 rounded-3xl p-5 text-white shadow-xl relative overflow-hidden">
               <div className="absolute -left-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full blur-xl"></div>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs bg-white/20 px-2.5 py-1 rounded-full backdrop-blur-sm font-medium">
@@ -934,12 +934,12 @@ export default function App() {
                   {currentUser.role === 'teacher' && 'المعلم'}
                   {currentUser.role === 'student' && 'الطالب'}
                 </span>
-                <span className="text-xs text-indigo-200">{currentUser.name}</span>
+                <span className="text-xs text-blue-200">{currentUser.name}</span>
               </div>
               <h2 className="text-lg font-bold mb-1">
                 {currentUser.role === 'admin' ? 'لوحة الإدارة المدرسية' : currentUser.role === 'teacher' ? 'مساحة المعلم التعليمية' : 'مساحتك التعليمية في سُلو'}
               </h2>
-              <p className="text-xs text-indigo-100 leading-relaxed mb-4">
+              <p className="text-xs text-blue-100 leading-relaxed mb-4">
                 {currentUser.role === 'admin'
                   ? 'أدر المقررات والميزانية والمعلمين، وتابع سير العمل التعليمي من لوحة واحدة.'
                   : currentUser.role === 'teacher'
@@ -948,14 +948,14 @@ export default function App() {
               </p>
 
               {(currentUser.role === 'teacher' || currentUser.role === 'admin') && (
-                <button onClick={() => setShowAiQuizModal(true)} className="w-full py-3 bg-white text-indigo-600 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-md">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
+                <button onClick={() => setShowAiQuizModal(true)} className="w-full py-3 bg-white text-blue-600 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-md">
+                  <Sparkles className="w-4 h-4 text-blue-600" />
                   <span>توليد اختبار بالذكاء الاصطناعي</span>
                 </button>
               )}
               {currentUser.role === 'student' && (
-                <button onClick={() => setActiveTab('quizzes')} className="w-full py-3 bg-white text-indigo-600 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-md">
-                  <Play className="w-4 h-4 text-indigo-600" />
+                <button onClick={() => setActiveTab('quizzes')} className="w-full py-3 bg-white text-blue-600 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-md">
+                  <Play className="w-4 h-4 text-blue-600" />
                   <span>ابدأ حل الاختبارات المتاحة</span>
                 </button>
               )}
@@ -963,7 +963,7 @@ export default function App() {
 
             {currentUser.role === 'student' && (
               <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mb-3"><FileCheck className="w-4 h-4"/></div><p className="text-xs text-slate-500">الاختبارات المتاحة</p><p className="text-2xl font-extrabold mt-1">{quizzes.length}</p></div>
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 flex items-center justify-center mb-3"><FileCheck className="w-4 h-4"/></div><p className="text-xs text-slate-500">الاختبارات المتاحة</p><p className="text-2xl font-extrabold mt-1">{quizzes.length}</p></div>
                 <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center mb-3"><BookOpen className="w-4 h-4"/></div><p className="text-xs text-slate-500">الدروس المنشورة</p><p className="text-2xl font-extrabold mt-1">{lessons.length}</p></div>
                 <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 flex items-center justify-center mb-3"><Award className="w-4 h-4"/></div><p className="text-xs text-slate-500">الاختبارات المنجزة</p><p className="text-2xl font-extrabold mt-1">{examResults.length}</p></div>
               </section>
@@ -973,10 +973,10 @@ export default function App() {
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <FileCheck className="w-4 h-4 text-indigo-600" />
+                  <FileCheck className="w-4 h-4 text-blue-600" />
                   <span>الاختبارات النشطة ({quizzes.length})</span>
                 </h3>
-                <button onClick={() => setActiveTab('quizzes')} className="text-xs text-indigo-600 font-semibold">عرض الكل</button>
+                <button onClick={() => setActiveTab('quizzes')} className="text-xs text-blue-600 font-semibold">عرض الكل</button>
               </div>
 
               <div className="flex flex-col gap-2.5">
@@ -987,7 +987,7 @@ export default function App() {
                       <div className="text-xs font-bold truncate">{quiz.quizTitle}</div>
                       <div className="text-[10px] text-slate-500">{quiz.subject} · مستوى: {quiz.difficulty} · {quiz.durationMinutes} دقيقة</div>
                     </div>
-                    {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 shrink-0">
+                    {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 shrink-0">
                       <Play className="w-3.5 h-3.5" />
                       <span>بدء الاختبار</span>
                     </button>}
@@ -998,7 +998,7 @@ export default function App() {
             {currentUser.role === 'student' && (
               <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800">
                 <div className="flex items-center justify-between mb-3"><h3 className="text-sm font-bold flex items-center gap-2"><Award className="w-4 h-4 text-amber-500"/>آخر النتائج</h3><span className="text-[10px] text-slate-400">{examResults.length} نتيجة</span></div>
-                {examResults.length === 0 ? <p className="text-xs text-slate-500 text-center py-5">لم تسجل أي نتيجة بعد. ابدأ بأحد الاختبارات المتاحة.</p> : <div className="divide-y divide-slate-100 dark:divide-slate-800">{examResults.slice(0,4).map(result=><div key={result.id} className="py-3 flex items-center justify-between gap-3"><div><p className="text-xs font-bold">{result.quizTitle}</p><p className="text-[10px] text-slate-500 mt-1">{result.date}</p></div><span className={`text-sm font-extrabold ${result.score >= 90 ? 'text-emerald-600' : 'text-indigo-600'}`}>{result.score}%</span></div>)}</div>}
+                {examResults.length === 0 ? <p className="text-xs text-slate-500 text-center py-5">لم تسجل أي نتيجة بعد. ابدأ بأحد الاختبارات المتاحة.</p> : <div className="divide-y divide-slate-100 dark:divide-slate-800">{examResults.slice(0,4).map(result=><div key={result.id} className="py-3 flex items-center justify-between gap-3"><div><p className="text-xs font-bold">{result.quizTitle}</p><p className="text-[10px] text-slate-500 mt-1">{result.date}</p></div><span className={`text-sm font-extrabold ${result.score >= 90 ? 'text-emerald-600' : 'text-blue-600'}`}>{result.score}%</span></div>)}</div>}
               </div>
             )}
             {learningError && <p role="alert" className="text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded-xl p-3">{learningError}</p>}
@@ -1011,7 +1011,7 @@ export default function App() {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">الاختبارات الذكية (MCQ)</h3>
               {(currentUser.role === 'teacher' || currentUser.role === 'admin') && (
-                <button onClick={() => setShowAiQuizModal(true)} className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center gap-1">
+                <button onClick={() => setShowAiQuizModal(true)} className="px-3 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-semibold flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>رفع PDF وتوليد اختبار</span>
                 </button>
@@ -1022,12 +1022,12 @@ export default function App() {
               {quizzes.map((quiz) => (
                 <div key={quiz.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 font-semibold">{quiz.subject}</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-600 font-semibold">{quiz.subject}</span>
                     <span className="text-[10px] text-slate-400">المستوى: {quiz.difficulty} · {quiz.durationMinutes} دقائق</span>
                     <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${quiz.status === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{quiz.status === 'published' ? 'منشور' : 'مسودة'}</span>
                   </div>
                   <div className="text-xs font-bold">{quiz.quizTitle}</div>
-                  {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="w-full py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5"><Play className="w-4 h-4" /><span>ابدأ الاختبار الآن</span></button>}
+                  {currentUser.role === 'student' && <button onClick={() => startExam(quiz)} className="w-full py-2.5 bg-blue-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5"><Play className="w-4 h-4" /><span>ابدأ الاختبار الآن</span></button>}
                   {currentUser.role === 'admin' && quiz.status !== 'published' && <button onClick={() => publishQuiz(quiz.id)} className="w-full py-2.5 bg-emerald-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-1.5"><CheckCircle className="w-4 h-4"/><span>اعتماد ونشر للطلاب</span></button>}
                 </div>
               ))}
@@ -1065,7 +1065,7 @@ export default function App() {
                         a.click();
                         setLessons(items => items.map(item => item.id === lesson.id ? { ...item, downloaded: true } : item));
                       }} 
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${lesson.downloaded ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950' : 'bg-indigo-600 text-white shadow'}`}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${lesson.downloaded ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950' : 'bg-blue-600 text-white shadow'}`}
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>{lesson.downloaded ? 'تم التنزيل' : 'تنزيل'}</span>
@@ -1082,7 +1082,7 @@ export default function App() {
           <div className="flex flex-col h-[calc(100vh-190px)] gap-3 animate-fadeIn">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-indigo-600" />
+                <MessageSquare className="w-4 h-4 text-blue-600" />
                 <span>المراسلة الفورية - غرفة المدرسة</span>
               </h3>
               <span className="text-[10px] text-emerald-600 font-semibold">مزامنة مباشرة</span>
@@ -1098,7 +1098,7 @@ export default function App() {
                     <span className="font-bold text-slate-700 dark:text-slate-300">{msg.sender}</span>
                     <span>({msg.role})</span><span>·</span><span>{msg.time}</span>
                   </div>
-                  <div className={`p-3 rounded-2xl text-xs max-w-[85%] leading-relaxed ${msg.role === 'أنت' ? 'bg-indigo-600 text-white rounded-bl-none' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-br-none'}`}>
+                  <div className={`p-3 rounded-2xl text-xs max-w-[85%] leading-relaxed ${msg.role === 'أنت' ? 'bg-blue-600 text-white rounded-bl-none' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-br-none'}`}>
                     {msg.text}
                   </div>
                 </div>
@@ -1109,9 +1109,9 @@ export default function App() {
               <input type="text" maxLength={5000} disabled={!chatConversationId || chatLoading}
                 value={inputMessage} onChange={(e) => setInputMessage(e.target.value)}
                 placeholder={chatConversationId ? "اكتب رسالتك..." : "المحادثة غير متاحة حالياً"}
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50" />
+                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50" />
               <button type="submit" disabled={!chatConversationId || chatLoading || !inputMessage.trim()}
-                className="p-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-2xl shadow-md transition-colors">
+                className="p-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-2xl shadow-md transition-colors">
                 <Send className="w-4 h-4" />
               </button>
             </form>
@@ -1121,11 +1121,11 @@ export default function App() {
 
         {activeTab === 'budget' && currentUser.role === 'admin' && (
           <section className="flex flex-col gap-6 animate-fadeIn">
-            <div><p className="text-xs font-semibold text-indigo-600 mb-1">الإدارة المالية</p><h2 className="text-2xl font-extrabold">ميزانية المدرسة</h2><p className="text-sm text-slate-500 mt-1">إدارة الإيرادات والمصروفات بسجل مالي مرتبط بقاعدة البيانات.</p></div>
+            <div><p className="text-xs font-semibold text-blue-600 mb-1">الإدارة المالية</p><h2 className="text-2xl font-extrabold">ميزانية المدرسة</h2><p className="text-sm text-slate-500 mt-1">إدارة الإيرادات والمصروفات بسجل مالي مرتبط بقاعدة البيانات.</p></div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5"><p className="text-xs text-slate-500">إجمالي الإيرادات</p><p className="text-2xl font-extrabold text-emerald-600 mt-2 tabular-nums">{budgetIncome.toLocaleString('ar-YE')} <span className="text-xs">ر.ي</span></p></div>
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5"><p className="text-xs text-slate-500">إجمالي المصروفات</p><p className="text-2xl font-extrabold text-rose-600 mt-2 tabular-nums">{budgetExpenses.toLocaleString('ar-YE')} <span className="text-xs">ر.ي</span></p></div>
-              <div className="rounded-2xl bg-indigo-600 text-white p-5 shadow-lg"><p className="text-xs text-indigo-100">الرصيد الحالي</p><p className="text-2xl font-extrabold mt-2 tabular-nums">{budgetBalance.toLocaleString('ar-YE')} <span className="text-xs">ر.ي</span></p><p className="text-[10px] text-indigo-100 mt-2">الإيرادات ناقص المصروفات</p></div>
+              <div className="rounded-2xl bg-blue-600 text-white p-5 shadow-lg"><p className="text-xs text-blue-100">الرصيد الحالي</p><p className="text-2xl font-extrabold mt-2 tabular-nums">{budgetBalance.toLocaleString('ar-YE')} <span className="text-xs">ر.ي</span></p><p className="text-[10px] text-blue-100 mt-2">الإيرادات ناقص المصروفات</p></div>
             </div>
             <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-4 items-start">
               <form onSubmit={handleBudgetSubmit} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col gap-4">
@@ -1136,10 +1136,10 @@ export default function App() {
                 <label className="text-xs font-semibold">التاريخ<input required type="date" value={budgetForm.entry_date} onChange={e=>setBudgetForm(v=>({...v,entry_date:e.target.value}))} className="form-field mt-1"/></label>
                 <label className="text-xs font-semibold">ملاحظات<textarea rows={3} value={budgetForm.description} onChange={e=>setBudgetForm(v=>({...v,description:e.target.value}))} placeholder="تفاصيل الحركة المالية..." className="form-field mt-1 resize-y"/></label>
                 {budgetError && <p role="alert" className="text-xs text-rose-600 leading-5">{budgetError}</p>}
-                <button disabled={budgetSaving} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white py-3 text-sm font-bold">{budgetSaving ? 'جارٍ الحفظ...' : 'حفظ الحركة المالية'}</button>
+                <button disabled={budgetSaving} className="rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white py-3 text-sm font-bold">{budgetSaving ? 'جارٍ الحفظ...' : 'حفظ الحركة المالية'}</button>
               </form>
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
-                <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between"><div><h3 className="font-bold">سجل الحركات المالية</h3><p className="text-xs text-slate-500 mt-1">{budgetEntries.length} حركة مسجلة</p></div><Wallet className="w-5 h-5 text-indigo-600"/></div>
+                <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between"><div><h3 className="font-bold">سجل الحركات المالية</h3><p className="text-xs text-slate-500 mt-1">{budgetEntries.length} حركة مسجلة</p></div><Wallet className="w-5 h-5 text-blue-600"/></div>
                 {budgetLoading ? <p className="p-8 text-center text-sm text-slate-500">جارٍ تحميل السجل...</p> : budgetEntries.length === 0 ? <div className="p-10 text-center"><div className="mx-auto w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3"><Wallet className="w-5 h-5 text-slate-400"/></div><p className="font-semibold text-sm">لا توجد حركات مالية بعد</p><p className="text-xs text-slate-500 mt-1">ابدأ بإضافة أول إيراد أو مصروف.</p></div> : <div className="divide-y divide-slate-100 dark:divide-slate-800">{budgetEntries.map(entry=><div key={entry.id} className="p-4 flex items-center gap-3"><div className={`w-10 h-10 rounded-xl flex items-center justify-center ${entry.entry_type === 'income' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950' : 'bg-rose-50 text-rose-600 dark:bg-rose-950'}`}>{entry.entry_type === 'income' ? <TrendingUp className="w-4 h-4"/> : <Download className="w-4 h-4"/>}</div><div className="flex-1 min-w-0"><p className="text-sm font-bold truncate">{entry.category}</p><p className="text-[11px] text-slate-500 truncate">{entry.description || (entry.entry_type === 'income' ? 'إيراد' : 'مصروف')} · {entry.entry_date}</p></div><div className="text-left"><p className={`text-sm font-extrabold tabular-nums ${entry.entry_type === 'income' ? 'text-emerald-600' : 'text-rose-600'}`}>{entry.entry_type === 'income' ? '+' : '−'}{Number(entry.amount).toLocaleString('ar-YE')}</p><button type="button" onClick={()=>deleteBudgetEntry(entry.id)} className="text-[10px] text-slate-400 hover:text-rose-600 mt-1">حذف</button></div></div>)}</div>}
               </div>
             </div>
@@ -1150,10 +1150,10 @@ export default function App() {
         {activeTab === 'profile' && (
           <div className="flex flex-col gap-4 animate-fadeIn">
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col items-center text-center">
-              <img src={currentUser.avatar} alt={currentUser.name} className="w-20 h-20 rounded-full object-cover border-4 border-indigo-500 mb-3" />
+              <img src={currentUser.avatar} alt={currentUser.name} className="w-20 h-20 rounded-full object-cover border-4 border-blue-500 mb-3" />
               <h3 className="text-base font-bold">{currentUser.name}</h3>
               <p className="text-xs text-slate-500 mb-1">{currentUser.email}</p>
-              <div className="text-xs font-semibold text-indigo-600 bg-indigo-50 dark:bg-indigo-950 px-3 py-1 rounded-full mb-4">
+              <div className="text-xs font-semibold text-blue-600 bg-blue-50 dark:bg-blue-950 px-3 py-1 rounded-full mb-4">
                 {currentUser.role === 'admin' ? 'مدير المدرسة' : currentUser.role === 'teacher' ? 'معلم' : 'طالب'}
               </div>
               <button onClick={handleLogout} className="px-4 py-2 bg-red-600 text-white rounded-2xl text-xs font-semibold flex items-center gap-2 shadow-md">
@@ -1169,24 +1169,24 @@ export default function App() {
 
       {/* Bottom Navigation Bar */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-2 flex items-center justify-around z-50 shadow-lg lg:hidden">
-        <button onClick={() => setActiveTab('home')} className={`flex flex-col items-center gap-1 ${activeTab === 'home' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
+        <button onClick={() => setActiveTab('home')} className={`flex flex-col items-center gap-1 ${activeTab === 'home' ? 'text-blue-600 font-bold' : 'text-slate-400'}`}>
           <BarChart2 className="w-5 h-5" />
           <span className="text-[10px]">الرئيسية</span>
         </button>
-        <button onClick={() => setActiveTab('quizzes')} className={`flex flex-col items-center gap-1 ${activeTab === 'quizzes' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
+        <button onClick={() => setActiveTab('quizzes')} className={`flex flex-col items-center gap-1 ${activeTab === 'quizzes' ? 'text-blue-600 font-bold' : 'text-slate-400'}`}>
           <FileCheck className="w-5 h-5" />
           <span className="text-[10px]">الاختبارات</span>
         </button>
-        <button onClick={() => setActiveTab('lessons')} className={`flex flex-col items-center gap-1 ${activeTab === 'lessons' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
+        <button onClick={() => setActiveTab('lessons')} className={`flex flex-col items-center gap-1 ${activeTab === 'lessons' ? 'text-blue-600 font-bold' : 'text-slate-400'}`}>
           <BookOpen className="w-5 h-5" />
           <span className="text-[10px]">الدروس</span>
         </button>
-        <button onClick={() => setActiveTab('chats')} className={`flex flex-col items-center gap-1 ${activeTab === 'chats' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
+        <button onClick={() => setActiveTab('chats')} className={`flex flex-col items-center gap-1 ${activeTab === 'chats' ? 'text-blue-600 font-bold' : 'text-slate-400'}`}>
           <MessageSquare className="w-5 h-5" />
           <span className="text-[10px]">الدردشات</span>
         </button>
-        {currentUser.role === 'admin' && <button onClick={() => setActiveTab('budget')} className={`flex flex-col items-center gap-1 ${activeTab === 'budget' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}><Wallet className="w-5 h-5"/><span className="text-[10px]">الميزانية</span></button>}
-        <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center gap-1 ${activeTab === 'profile' ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
+        {currentUser.role === 'admin' && <button onClick={() => setActiveTab('budget')} className={`flex flex-col items-center gap-1 ${activeTab === 'budget' ? 'text-blue-600 font-bold' : 'text-slate-400'}`}><Wallet className="w-5 h-5"/><span className="text-[10px]">الميزانية</span></button>}
+        <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center gap-1 ${activeTab === 'profile' ? 'text-blue-600 font-bold' : 'text-slate-400'}`}>
           <User className="w-5 h-5" />
           <span className="text-[10px]">حسابي</span>
         </button>
@@ -1211,14 +1211,14 @@ export default function App() {
               </div>
               <div>
                 <label className="text-slate-400 mb-1 block">اعتماد المعلم للمقرر:</label>
-                <select value={newCourseTeacher} onChange={(e) => setNewCourseTeacher(e.target.value)} className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 border border-slate-700 font-bold text-indigo-500">
+                <select value={newCourseTeacher} onChange={(e) => setNewCourseTeacher(e.target.value)} className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 border border-slate-700 font-bold text-blue-500">
                   <option value="">بدون إسناد معلم حالياً</option>
                   {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}
                 </select>
                 {teachers.length === 0 && <p className="text-[10px] text-amber-600 mt-1">لا يوجد معلمون نشطون مرتبطون بهذه المدرسة حتى الآن.</p>}
               </div>
               <div className="flex justify-end pt-2">
-                <button type="submit" className="px-5 py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow">إنشاء واعتماد المقرر</button>
+                <button type="submit" className="px-5 py-2.5 bg-blue-600 text-white rounded-2xl text-xs font-bold shadow">إنشاء واعتماد المقرر</button>
               </div>
             </form>
           </div>
@@ -1271,7 +1271,7 @@ export default function App() {
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 border border-slate-700 shadow-2xl flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-slate-700 pb-3">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-indigo-500" />
+                <Sparkles className="w-4 h-4 text-blue-500" />
                 <span>رفع PDF وتوليد اختبار MCQ بالذكاء الاصطناعي</span>
               </h3>
               <button onClick={() => setShowAiQuizModal(false)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
@@ -1315,7 +1315,7 @@ export default function App() {
               </div>
 
               <div className="flex justify-end pt-2">
-                <button type="submit" disabled={isGenerating} className="w-full py-3 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-2">
+                <button type="submit" disabled={isGenerating} className="w-full py-3 bg-blue-600 text-white rounded-2xl text-xs font-bold shadow flex items-center justify-center gap-2">
                   {isGenerating ? <Sparkles className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                   <span>{isGenerating ? 'جاري تحليل الملف وتوليد الأسئلة...' : 'توليد الاختبار وتصحيحه تلقائياً'}</span>
                 </button>
