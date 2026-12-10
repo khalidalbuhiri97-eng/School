@@ -151,11 +151,12 @@ export default function App() {
 
   // Authenticate users through Supabase; role is always loaded from the protected profile row.
   const loadAuthenticatedProfile = async (userId: string, metadata: any = {}) => {
-    let { data: profile, error } = await supabase.from('profiles')
+    const { data: initialProfile, error } = await supabase.from('profiles')
       .select('id,full_name,role,school_id,is_active,is_suspended,grade_level,academic_track,phone,avatar_path')
       .eq('id', userId).maybeSingle();
     if (error) throw error;
-    if (!profile) throw new Error('ملف المستخدم غير موجود في قاعدة البيانات.');
+    if (!initialProfile) throw new Error('ملف المستخدم غير موجود في قاعدة البيانات.');
+    let profile: any = initialProfile;
     if (!profile.school_id && metadata.school_name) {
       const { error: createError } = await supabase.rpc('create_school_for_current_user', {
         p_school_name: metadata.school_name,
@@ -164,7 +165,7 @@ export default function App() {
         p_phone: metadata.school_phone || null
       });
       if (createError) throw createError;
-      const refreshed = await supabase.from('profiles').select('id,full_name,role,school_id,is_active,is_suspended').eq('id', userId).single();
+      const refreshed = await supabase.from('profiles').select('id,full_name,role,school_id,is_active,is_suspended,grade_level,academic_track,phone,avatar_path').eq('id', userId).single();
       if (refreshed.error) throw refreshed.error;
       profile = refreshed.data;
     }
