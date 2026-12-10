@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#4f46e5"/>
-  <path d="M92 190 256 104l164 86-164 86L92 190Z" fill="#fff"/>
-  <path d="M145 226v91c0 33 50 60 111 60s111-27 111-60v-91l-111 58-111-58Z" fill="#e0e7ff"/>
-  <path d="M420 194v118" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
-  <circle cx="420" cy="337" r="16" fill="#34d399"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06133e"/><stop offset=".58" stop-color="#092b83"/><stop offset="1" stop-color="#030b29"/></linearGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ed45ff"/><stop offset=".48" stop-color="#315bff"/><stop offset="1" stop-color="#00e6ff"/></linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#39b8ff"/><stop offset="1" stop-color="#00e7ff"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="7" y="7" width="498" height="498" rx="106" fill="none" stroke="#21d8ff" stroke-width="8" opacity=".85"/>
+  <path d="M106 164 256 91l150 73-150 74z" fill="url(#cyan)" stroke="#a5f7ff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M106 164v169l150 86V238z" fill="#713cff" stroke="#b9a0ff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M406 164v169l-150 86V238z" fill="#087dff" stroke="#77eaff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M192 208c0-39 32-63 77-63 34 0 63 11 88 31l-29 42c-19-14-37-22-58-22-16 0-25 6-25 16 0 12 19 17 49 26 43 13 68 32 68 68 0 42-35 69-87 69-42 0-77-14-105-39l32-41c23 19 47 30 74 30 18 0 28-6 28-17 0-12-15-19-47-28-43-13-65-29-65-72z" fill="url(#s)" stroke="#e4fbff" stroke-width="6" stroke-linejoin="round" filter="url(#glow)"/>
 </svg>
