@@ -28,6 +28,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
   const [studentNames, setStudentNames] = useState<Record<string,string>>({});
   const [reviewScores, setReviewScores] = useState<Record<string,string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string,string>>({});
+  const [attemptDetails, setAttemptDetails] = useState<Record<string,any[]>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<'create'|'review'|'library'>('create');
@@ -131,6 +132,25 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     finally{setBusy(false);}
   };
 
+  const toggleAttemptDetails=async(a:ReviewRow)=>{
+    if(attemptDetails[a.id]){setAttemptDetails(v=>{const n={...v};delete n[a.id];return n;});return;}
+    setBusy(true);
+    try{
+      const {data:qs,error:qe}=await supabase.from('quiz_questions').select('id,question_text,options,sort_order').eq('quiz_id',a.quiz_id).order('sort_order');
+      if(qe)throw qe;
+      const ids=(qs||[]).map((q:any)=>q.id);
+      const [answers,keys]=await Promise.all([
+        supabase.from('quiz_responses').select('question_id,selected_option_index,is_correct,points_awarded').eq('attempt_id',a.id),
+        supabase.from('quiz_answer_keys').select('question_id,correct_option_index,rationale').in('question_id',ids)
+      ]);
+      if(answers.error)throw answers.error;if(keys.error)throw keys.error;
+      const responseMap=Object.fromEntries((answers.data||[]).map((x:any)=>[x.question_id,x]));
+      const keyMap=Object.fromEntries((keys.data||[]).map((x:any)=>[x.question_id,x]));
+      setAttemptDetails(v=>({...v,[a.id]:(qs||[]).map((q:any)=>({...q,response:responseMap[q.id],key:keyMap[q.id]}))}));
+    }catch(err:any){setNotice(err.message||'تعذر تحميل إجابات الطالب.');}
+    finally{setBusy(false);}
+  };
+
   const approveAttempt=async(a:ReviewRow)=>{
     setBusy(true);setNotice('');
     try{
@@ -187,6 +207,8 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       {reviews.length===0?<p className="py-8 text-center text-sm text-slate-500">لا توجد محاولات مسلّمة حتى الآن.</p>:<div className="space-y-3">{reviews.map(a=><div key={a.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
         <div className="flex flex-wrap justify-between gap-2"><div><b>{a.student_name||studentNames[a.student_id]||'طالب'}</b><p className="text-xs text-slate-500">{a.quiz_title||quizzes.find(q=>q.id===a.quiz_id)?.title||'اختبار'}</p></div><span className={`h-fit rounded-full px-3 py-1 text-xs font-bold ${a.review_status==='approved'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-800'}`}>{a.review_status==='approved'?'معتمد':'بانتظار المراجعة'}</span></div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-bold">درجة التصحيح الآلي<input readOnly className={field+' mt-1'} value={a.auto_score??a.score??0}/></label><label className="text-xs font-bold">الدرجة النهائية بعد المراجعة<input type="number" min="0" max="100" className={field+' mt-1'} value={reviewScores[a.id]??String(a.reviewed_score??a.auto_score??a.score??0)} onChange={e=>setReviewScores(v=>({...v,[a.id]:e.target.value}))}/></label></div>
+        <button disabled={busy} onClick={()=>toggleAttemptDetails(a)} className="mt-3 rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">{attemptDetails[a.id]?'إخفاء تفاصيل الإجابات':'عرض إجابات الطالب والإجابات النموذجية'}</button>
+        {attemptDetails[a.id]&&<div className="mt-3 space-y-2">{attemptDetails[a.id].map((q:any,i)=><div key={q.id} className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-900"><b>{i+1}. {q.question_text}</b><p className="mt-2">إجابة الطالب: {q.response?(q.options as string[])[q.response.selected_option_index]:'لم يجب'}</p><p className="mt-1 text-emerald-700">الإجابة النموذجية: {q.key?(q.options as string[])[q.key.correct_option_index]:'غير متاحة'}</p>{q.key?.rationale&&<p className="mt-1 text-slate-500">التفسير: {q.key.rationale}</p>}<p className={q.response?.is_correct?'mt-1 font-bold text-emerald-700':'mt-1 font-bold text-rose-700'}>{q.response?.is_correct?'إجابة صحيحة':'إجابة غير صحيحة'}</p></div>)}</div>}
         <label className="mt-3 block text-xs font-bold">ملاحظات المعلم<textarea rows={2} className={field+' mt-1'} value={reviewNotes[a.id]||''} onChange={e=>setReviewNotes(v=>({...v,[a.id]:e.target.value}))} placeholder="ملاحظات أو سبب تعديل الدرجة..."/></label>
         {a.review_status!=='approved'&&<button disabled={busy} onClick={()=>approveAttempt(a)} className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white"><ShieldCheck className="h-4 w-4"/>مراجعة واعتماد الدرجة</button>}
       </div>)}</div>}
