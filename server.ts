@@ -1,4 +1,6 @@
 import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
@@ -85,9 +87,19 @@ app.post('/api/ai/generate-quiz', async (req, res) => {
 });
 
 async function startServer() {
-  const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
-  app.use(vite.middlewares);
+  const rootDir = path.dirname(fileURLToPath(import.meta.url));
+  if (process.env.NODE_ENV === 'production') {
+    const distDir = path.join(rootDir, 'dist');
+    app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/')) return next();
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  } else {
+    const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
+    app.use(vite.middlewares);
+  }
   const port = Number(process.env.PORT || 3000);
-  app.listen(port, '0.0.0.0', () => console.log(`School server listening on ${port}`));
+  app.listen(port, '0.0.0.0', () => console.log(`School server listening on ${port} (${process.env.NODE_ENV || 'development'})`));
 }
 startServer();
