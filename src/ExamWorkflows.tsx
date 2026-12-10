@@ -38,12 +38,16 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     const { data: profile } = await supabase.from('profiles').select('school_id').eq('id', user.id).single();
     if (!profile?.school_id) return;
     setSchoolId(profile.school_id);
-    const [s,c,q] = await Promise.all([
+    const [s,c,q,assignments] = await Promise.all([
       supabase.from('subjects').select('id,name').eq('school_id',profile.school_id).order('name'),
       supabase.from('classes').select('id,name,grade_level').eq('school_id',profile.school_id).eq('is_active',true).order('grade_level'),
-      supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty').eq('school_id',profile.school_id).eq('created_by',user.id).order('created_at',{ascending:false})
+      supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty').eq('school_id',profile.school_id).eq('created_by',user.id).order('created_at',{ascending:false}),
+      user.role==='teacher' ? supabase.from('teacher_assignments').select('class_id,subject_id').eq('school_id',profile.school_id).eq('teacher_id',user.id) : Promise.resolve({data:[],error:null})
     ]);
-    setSubjects(s.data || []); setClasses(c.data || []); setQuizzes(q.data || []);
+    const allowedPairs=new Set((assignments.data||[]).map((x:any)=>x.class_id+':'+x.subject_id));
+    setSubjects(user.role==='teacher'?(s.data||[]).filter((x:any)=>(assignments.data||[]).some((a:any)=>a.subject_id===x.id)):(s.data||[]));
+    setClasses(user.role==='teacher'?(c.data||[]).filter((x:any)=>(assignments.data||[]).some((a:any)=>a.class_id===x.id)):(c.data||[]));
+    setQuizzes(q.data || []);
     const quizIds=(q.data||[]).map((x:any)=>x.id);
     if (quizIds.length) {
       const { data: attempts } = await supabase.rpc('get_quiz_review_queue',{p_quiz_ids:quizIds});
@@ -51,7 +55,7 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       setReviews(normalized);
       setStudentNames(Object.fromEntries(normalized.map((a:any)=>[a.student_id,a.student_name])));
     } else { setReviews([]); }
-  },[user.id]);
+  },[user.id,user.role]);
 
   useEffect(()=>{loadData();},[loadData]);
 
