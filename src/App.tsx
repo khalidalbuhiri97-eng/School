@@ -995,7 +995,13 @@ export default function App() {
                 ))}
               </div>
             </div>
-
+            {currentUser.role === 'student' && (
+              <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between mb-3"><h3 className="text-sm font-bold flex items-center gap-2"><Award className="w-4 h-4 text-amber-500"/>آخر النتائج</h3><span className="text-[10px] text-slate-400">{examResults.length} نتيجة</span></div>
+                {examResults.length === 0 ? <p className="text-xs text-slate-500 text-center py-5">لم تسجل أي نتيجة بعد. ابدأ بأحد الاختبارات المتاحة.</p> : <div className="divide-y divide-slate-100 dark:divide-slate-800">{examResults.slice(0,4).map(result=><div key={result.id} className="py-3 flex items-center justify-between gap-3"><div><p className="text-xs font-bold">{result.quizTitle}</p><p className="text-[10px] text-slate-500 mt-1">{result.date}</p></div><span className={`text-sm font-extrabold ${result.score >= 90 ? 'text-emerald-600' : 'text-indigo-600'}`}>{result.score}%</span></div>)}</div>}
+              </div>
+            )}
+            {learningError && <p role="alert" className="text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded-xl p-3">{learningError}</p>}
           </div>
         )}
 
