@@ -25,6 +25,7 @@ interface UserProfile {
   grade: string;
   track: string;
   avatar: string;
+  schoolLogo: string;
 }
 
 interface School {
@@ -174,14 +175,16 @@ export default function App() {
     if (!profile.is_active || profile.is_suspended) throw new Error('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة.');
     if (!profile.school_id) throw new Error('هذا الحساب غير مرتبط بمدرسة. اطلب من مدير المدرسة إنشاء الحساب أو أكمل تسجيل المدرسة.');
     let schoolName = '';
+    let schoolLogo = '';
     if (profile.school_id) {
-      const { data: school, error: schoolError } = await supabase.from('schools').select('name').eq('id', profile.school_id).single();
+      const { data: school, error: schoolError } = await supabase.from('schools').select('name,logo_path').eq('id', profile.school_id).single();
       if (schoolError) throw schoolError;
       schoolName = school.name;
+      schoolLogo = school.logo_path || '';
     }
     const user: UserProfile = {
       id: profile.id, name: profile.full_name, role: profile.role as UserRole,
-      email: metadata.email || loginEmail, schoolName, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
+      email: metadata.email || loginEmail, schoolName, schoolLogo, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
     };
     setCurrentUser(user);
     setActiveTab(user.role === 'student' ? 'student-record' : user.role === 'teacher' ? 'teacher-record' : 'home');
@@ -557,9 +560,7 @@ export default function App() {
       <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow">
-              <GraduationCap className="w-6 h-6" />
-            </div>
+            {currentUser.schoolLogo ? <img src={currentUser.schoolLogo} alt="شعار المدرسة" className="h-10 w-10 rounded-xl border bg-white object-contain p-1 shadow"/> : <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow"><GraduationCap className="w-6 h-6" /></div>}
             <div>
               <span className="font-black text-lg bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">نظام التعليم الثانوي</span>
               <span className="text-xs bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full mr-2 font-bold">
