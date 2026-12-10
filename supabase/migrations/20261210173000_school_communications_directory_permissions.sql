@@ -130,3 +130,37 @@ end;$$;
 drop trigger if exists school_contact_notify on public.school_contact_requests;
 create trigger school_contact_notify after insert or update of response on public.school_contact_requests for each row execute function public.notify_school_contact_request();
 do $$ begin if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='school_contact_requests') then alter publication supabase_realtime add table public.school_contact_requests; end if; end$$;
+
+drop policy if exists profiles_admin_read_school on public.profiles;
+create policy profiles_admin_read_school on public.profiles for select to authenticated using (
+ school_id=public.current_school_id() and (public.current_app_role()='admin' or public.has_school_permission('manage_staff') or public.has_school_permission('manage_students') or public.has_school_permission('view_students'))
+);
+drop policy if exists attendance_records_read_scoped on public.attendance_records;
+create policy attendance_records_read_scoped on public.attendance_records for select to authenticated using (
+ school_id=public.current_school_id() and (
+ public.current_app_role() in ('admin','vice_principal','secretary','academic_supervisor','registrar','teacher')
+ or public.has_school_permission('view_attendance') or student_id=auth.uid()
+ or exists(select 1 from public.student_guardians sg where sg.school_id=attendance_records.school_id and sg.student_id=attendance_records.student_id and sg.guardian_id=auth.uid() and sg.can_view_attendance)
+ )
+);
+create or replace function public.set_school_directory_visibility(p_is_listed boolean,p_description text default null,p_city text default null,p_website text default null)
+returns void language plpgsql security definer set search_path='' as $$
+declare v_school uuid;
+begin
+ select p.school_id into v_school from public.profiles p where p.id=auth.uid() and p.is_active=true and coalesce(p.is_suspended,false)=false and (p.role='admin' or public.has_school_permission('manage_school_profile'));
+ if v_school is null then raise exception 'صلاحية تخصيص المدرسة مطلوبة';end if;
+ update public.schools set is_listed=p_is_listed,public_description=nullif(trim(p_description),''),city=nullif(trim(p_city),''),website=nullif(trim(p_website),''),updated_at=now() where id=v_school;
+end;$$;
+revoke all on function public.set_school_directory_visibility(boolean,text,text,text) from public;
+grant execute on function public.set_school_directory_visibility(boolean,text,text,text) to authenticated;
+create or replace function public.update_school_profile(p_name text,p_address text,p_phone text,p_email text,p_logo_path text)
+returns void language plpgsql security definer set search_path='' as $$
+declare v_school uuid;
+begin
+ select p.school_id into v_school from public.profiles p where p.id=auth.uid() and p.is_active=true and coalesce(p.is_suspended,false)=false and (p.role='admin' or public.has_school_permission('manage_school_profile'));
+ if v_school is null then raise exception 'صلاحية تخصيص المدرسة مطلوبة';end if;
+ if length(trim(coalesce(p_name,'')))<3 then raise exception 'اسم المدرسة غير صالح';end if;
+ update public.schools set name=trim(p_name),address=nullif(trim(p_address),''),phone=nullif(trim(p_phone),''),email=nullif(trim(p_email),''),logo_path=nullif(trim(p_logo_path),''),updated_at=now() where id=v_school;
+end;$$;
+revoke all on function public.update_school_profile(text,text,text,text,text) from public;
+grant execute on function public.update_school_profile(text,text,text,text,text) to authenticated;
