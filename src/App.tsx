@@ -163,9 +163,10 @@ export default function App() {
     if (!initialProfile) throw new Error('ملف المستخدم غير موجود في قاعدة البيانات.');
     let profile: any = initialProfile;
     const { data: platformAdmin, error: platformAdminError } = await supabase.from('platform_admins')
-      .select('user_id').eq('user_id', userId).maybeSingle();
+      .select('user_id,is_active').eq('user_id', userId).maybeSingle();
     if (platformAdminError) throw platformAdminError;
-    const isPlatformAdmin = Boolean(platformAdmin);
+    if (platformAdmin && !platformAdmin.is_active) throw new Error('تم إيقاف صلاحيات مسؤول المنصة لهذا الحساب. راجع المسؤول الأعلى.');
+    const isPlatformAdmin = Boolean(platformAdmin?.is_active);
     if (!isPlatformAdmin && !profile.school_id && metadata.school_name) {
       const { error: createError } = await supabase.rpc('create_school_for_current_user', {
         p_school_name: metadata.school_name,
@@ -470,8 +471,7 @@ export default function App() {
           </div>
 
           <div className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs leading-6 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
-            تسجيل الدخول مخصص للحسابات المعتمدة. الطلاب والمعلمون والموظفون ينضمون عبر رابط دعوة من المدير.
-            <button type="button" onClick={() => setAuthMode('register')} className="mr-2 font-black underline">فتح مدرسة جديدة / تسجيل مدير</button>
+            تسجيل الدخول مخصص للحسابات المعتمدة. الطلاب والمعلمون والموظفون ينضمون عبر رابط دعوة من المدير. تأسيس المدارس وتعيين المديرين يتم حصرياً من الإدارة المركزية للمنصة.
           </div>
 
           {authNotice && <div className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
