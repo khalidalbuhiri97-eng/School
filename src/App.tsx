@@ -85,10 +85,7 @@ interface ChatMessage {
 }
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('elearn_auth_user');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   // Auth screen mode: 'login' or 'register'
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -229,11 +226,8 @@ export default function App() {
       try { await loadAuthenticatedProfile(data.session.user.id, data.session.user.user_metadata); }
       catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر استعادة الحساب'); }
     }).finally(() => { if (mounted) setAuthMode('login'); });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) { setCurrentUser(null); localStorage.removeItem('elearn_auth_user'); return; }
-      window.setTimeout(() => {
-        if (mounted) loadAuthenticatedProfile(session.user.id, session.user.user_metadata).catch(error => setAuthNotice(error.message));
-      }, 0);
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') { setCurrentUser(null); localStorage.removeItem('elearn_auth_user'); }
     });
     return () => { mounted = false; listener.subscription.unsubscribe(); };
   }, []);
