@@ -124,6 +124,28 @@ Deno.serve(async (req: Request) => {
     }
     if (!canManageStaff) return json({ error: "لا تملك صلاحية إدارة دعوات وحسابات المدرسة." }, 403);
 
+    if (action === "send_notification") {
+      let allowed = manager.role === "admin";
+      if (!allowed) {
+        const { data: grant } = await admin.from("school_staff_permissions").select("id").eq("school_id", manager.school_id).eq("user_id", caller.id).contains("permissions", { manage_notifications: true }).maybeSingle();
+        allowed = Boolean(grant);
+      }
+      if (!allowed) return json({ error: "لا تملك صلاحية إرسال إشعارات المدرسة." }, 403);
+      const title = String(body.title || "").trim();
+      const message = String(body.message || "").trim();
+      const targetRole = String(body.targetRole || "all");
+      if (title.length < 3 || title.length > 160 || message.length < 3 || message.length > 3000) return json({ error: "تحقق من عنوان الإشعار ومحتواه." }, 400);
+      const query = admin.from("profiles").select("id").eq("school_id", manager.school_id).eq("is_active", true).eq("is_suspended", false);
+      if (targetRole !== "all") query.eq("role", targetRole);
+      const { data: recipients, error: recipientsError } = await query.limit(5000);
+      if (recipientsError) throw recipientsError;
+      const rows = (recipients || []).map((p: any) => ({ school_id: manager.school_id, user_id: p.id, title, body: message, notification_type: "announcement" }));
+      if (!rows.length) return json({ success: true, sent: 0 });
+      const { error: insertError } = await admin.from("notifications").insert(rows);
+      if (insertError) throw insertError;
+      return json({ success: true, sent: rows.length });
+    }
+
     if (action === "set_permissions") {
       if (manager.role !== "admin") return json({ error: "تعديل صلاحيات الحسابات متاح لمدير المدرسة فقط." }, 403);
       const targetId = String(body.userId || "");
