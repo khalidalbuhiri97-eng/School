@@ -38,10 +38,12 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
     const { data: profile } = await supabase.from('profiles').select('school_id').eq('id', user.id).single();
     if (!profile?.school_id) return;
     setSchoolId(profile.school_id);
+    let quizQuery=supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty').eq('school_id',profile.school_id).order('created_at',{ascending:false});
+    if(user.role==='teacher') quizQuery=quizQuery.eq('created_by',user.id);
     const [s,c,q,assignments] = await Promise.all([
       supabase.from('subjects').select('id,name').eq('school_id',profile.school_id).order('name'),
       supabase.from('classes').select('id,name,grade_level').eq('school_id',profile.school_id).eq('is_active',true).order('grade_level'),
-      supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty').eq('school_id',profile.school_id).eq('created_by',user.id).order('created_at',{ascending:false}),
+      quizQuery,
       user.role==='teacher' ? supabase.from('teacher_assignments').select('class_id,subject_id').eq('school_id',profile.school_id).eq('teacher_id',user.id) : Promise.resolve({data:[],error:null})
     ]);
     setSubjects(user.role==='teacher'?(s.data||[]).filter((x:any)=>(assignments.data||[]).some((a:any)=>a.subject_id===x.id)):(s.data||[]));
