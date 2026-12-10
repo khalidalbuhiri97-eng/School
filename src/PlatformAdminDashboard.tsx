@@ -12,10 +12,42 @@ const date=(v:string)=>v?new Date(v).toLocaleString('ar',{dateStyle:'medium',tim
 export default function PlatformAdminDashboard({user}:{user:PlatformUser}) {
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[loading,setLoading]=useState(true),[notice,setNotice]=useState('');
  const [tab,setTab]=useState<'overview'|'schools'|'users'|'activity'|'library'>('overview'),[query,setQuery]=useState(''),[busyId,setBusyId]=useState(''),[refreshing,setRefreshing]=useState(false);
- const load=useCallback(async(quiet=false)=>{if(!quiet)setLoading(true);else setRefreshing(true);setNotice('');const {data,error}=await supabase.rpc('platform_dashboard_snapshot');if(error)setNotice(error.message||'تعذر تحميل بيانات لوحة المنصة.');else setSnapshot(data as Snapshot);setLoading(false);setRefreshing(false)},[]);
+ const load=useCallback(async(quiet=false)=>{
+  if(!quiet)setLoading(true);else setRefreshing(true);setNotice('');
+  const [schoolR,profileR,classR,subjectR,quizR,attemptR,gradeR,announcementR,libraryR,scheduleR,activityR,platformR]=await Promise.all([
+   supabase.from('schools').select('id,name,city,address,phone,email,is_active,is_listed,created_at').order('created_at',{ascending:false}),
+   supabase.from('profiles').select('id,full_name,role,school_id,phone,is_active,is_suspended,created_at').order('created_at',{ascending:false}).limit(200),
+   supabase.from('classes').select('id,school_id'),
+   supabase.from('subjects').select('id',{count:'exact',head:true}),
+   supabase.from('quizzes').select('id',{count:'exact',head:true}),
+   supabase.from('quiz_attempts').select('id',{count:'exact',head:true}),
+   supabase.from('grade_records').select('id',{count:'exact',head:true}),
+   supabase.from('announcements').select('id',{count:'exact',head:true}),
+   supabase.from('learning_library_items').select('id',{count:'exact',head:true}),
+   supabase.from('class_schedules').select('id',{count:'exact',head:true}),
+   supabase.from('audit_logs').select('id,school_id,actor_id,action,entity_table,entity_id,metadata,created_at').order('created_at',{ascending:false}).limit(20),
+   supabase.from('platform_admins').select('user_id')
+  ]);
+  const failed=[schoolR,profileR,classR,subjectR,quizR,attemptR,gradeR,announcementR,libraryR,scheduleR,activityR,platformR].find(x=>x.error);
+  if(failed){setNotice(failed.error?.message||'تعذر تحميل بعض بيانات المنصة.');setLoading(false);setRefreshing(false);return}
+  const profiles=profileR.data||[], schoolRows=schoolR.data||[], classes=classR.data||[];
+  const platformIds=new Set((platformR.data||[]).map(x=>x.user_id));
+  const users=profiles.map(p=>({...p,role:platformIds.has(p.id)?'platform_admin':p.role,school_name:schoolRows.find(s=>s.id===p.school_id)?.name||null}));
+  const schools=schoolRows.map(s=>{const members=profiles.filter(p=>p.school_id===s.id);return {...s,users_count:members.length,students_count:members.filter(p=>p.role==='student'&&!platformIds.has(p.id)).length,teachers_count:members.filter(p=>p.role==='teacher').length,classes_count:classes.filter(c=>c.school_id===s.id).length}});
+  const active=profiles.filter(p=>p.is_active&&!p.is_suspended).length;
+  setSnapshot({metrics:{
+   schools:schoolRows.length,active_schools:schoolRows.filter(s=>s.is_active).length,inactive_schools:schoolRows.filter(s=>!s.is_active).length,
+   users:profiles.length,active_users:active,suspended_users:profiles.length-active,
+   students:profiles.filter(p=>p.role==='student'&&!platformIds.has(p.id)).length,teachers:profiles.filter(p=>p.role==='teacher').length,
+   school_admins:profiles.filter(p=>p.role==='admin').length,classes:classes.length,subjects:subjectR.count||0,quizzes:quizR.count||0,
+   quiz_attempts:attemptR.count||0,grade_records:gradeR.count||0,announcements:announcementR.count||0,
+   library_items:libraryR.count||0,timetable_entries:scheduleR.count||0
+  },schools,users,recent_activity:(activityR.data||[]).map(a=>({...a,actor_name:profiles.find(p=>p.id===a.actor_id)?.full_name||null,school_name:schoolRows.find(s=>s.id===a.school_id)?.name||null}))});
+  setLoading(false);setRefreshing(false);
+ },[]);
  useEffect(()=>{void load()},[load]);
- const changeSchoolStatus=async(s:any)=>{const next=!s.is_active;if(!window.confirm(`هل تريد ${next?'تفعيل':'إيقاف'} مدرسة «${s.name}»؟`))return;setBusyId(s.id);const {error}=await supabase.rpc('platform_set_school_status',{p_school_id:s.id,p_is_active:next});if(error)setNotice(error.message);else{setNotice(`تم ${next?'تفعيل':'إيقاف'} المدرسة بنجاح.`);await load(true)}setBusyId('')};
- const changeUserStatus=async(p:any)=>{const next=!(p.is_active&&!p.is_suspended);const reason=next?(window.prompt('سبب إيقاف الحساب (اختياري):')||'قرار إداري من المنصة'):null;setBusyId(p.id);const {error}=await supabase.rpc('platform_set_profile_status',{p_user_id:p.id,p_is_active:!next,p_is_suspended:next,p_reason:reason});if(error)setNotice(error.message);else{setNotice(next?'تم إيقاف الحساب.':'تمت إعادة تفعيل الحساب.');await load(true)}setBusyId('')};
+ const changeSchoolStatus=async(s:any)=>{const next=!s.is_active;if(!window.confirm(`هل تريد ${next?'تفعيل':'إيقاف'} مدرسة «${s.name}»؟`))return;setBusyId(s.id);const {error}=await supabase.from('schools').update({is_active:next,updated_at:new Date().toISOString()}).eq('id',s.id);if(error)setNotice(error.message);else{const audit=await supabase.from('audit_logs').insert({school_id:s.id,actor_id:user.id,action:next?'platform_school_activated':'platform_school_deactivated',entity_table:'schools',entity_id:s.id,metadata:{school_name:s.name,is_active:next}});if(audit.error)setNotice('تم تحديث المدرسة لكن تعذر تسجيل العملية: '+audit.error.message);else setNotice(`تم ${next?'تفعيل':'إيقاف'} المدرسة بنجاح.`);await load(true)}setBusyId('')};
+ const changeUserStatus=async(p:any)=>{const next=!(p.is_active&&!p.is_suspended);const reason=next?(window.prompt('سبب إيقاف الحساب (اختياري):')||'قرار إداري من المنصة'):null;setBusyId(p.id);const {error}=await supabase.from('profiles').update({is_active:!next,is_suspended:next,suspension_reason:reason,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)setNotice(error.message);else{const audit=await supabase.from('audit_logs').insert({school_id:p.school_id,actor_id:user.id,action:'platform_user_status_changed',entity_table:'profiles',entity_id:p.id,metadata:{full_name:p.full_name,is_active:!next,is_suspended:next,reason}});if(audit.error)setNotice('تم تحديث الحساب لكن تعذر تسجيل العملية: '+audit.error.message);else setNotice(next?'تم إيقاف الحساب.':'تمت إعادة تفعيل الحساب.');await load(true)}setBusyId('')};
  const metrics=snapshot?.metrics||{},schools=snapshot?.schools||[],users=snapshot?.users||[],activities=snapshot?.recent_activity||[];
  const filteredSchools=useMemo(()=>schools.filter(x=>!query||[x.name,x.city,x.address].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())),[schools,query]);
  const filteredUsers=useMemo(()=>users.filter(x=>!query||[x.full_name,x.school_name,roleLabels[x.role]||x.role,x.phone].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())),[users,query]);
