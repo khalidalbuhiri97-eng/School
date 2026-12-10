@@ -157,3 +157,34 @@ button:active:not(:disabled) {
 @media (min-width: 768px) {
   .side-nav-item { justify-content: flex-start; padding: 12px 14px; }
 }
+
+
+/* App-like responsive shell */
+html, body, #root { min-height: 100%; }
+body { overscroll-behavior-y: none; }
+.app-shell { min-height: 100dvh; height: 100dvh; overflow: hidden; }
+.app-topbar { height: 64px; flex: 0 0 64px; }
+.app-sidebar { scrollbar-width: thin; }
+.app-content { height: calc(100dvh - 64px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+@media (max-width: 767px) {
+  .app-shell { height: 100dvh; }
+  .app-sidebar {
+    position: fixed; z-index: 40; right: 0; left: 0; bottom: 0; top: auto;
+    width: 100%; padding: 0 max(8px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-bottom));
+    border-top: 1px solid #e2e8f0; border-bottom: 0; box-shadow: 0 -8px 24px rgba(15, 23, 42, .08);
+  }
+  .app-sidebar > div { display: flex; flex-direction: row; gap: 6px; overflow-x: auto; padding: 8px 0 4px; scrollbar-width: none; }
+  .app-sidebar > div::-webkit-scrollbar { display: none; }
+  .app-sidebar .side-nav-item {
+    min-width: 68px; min-height: 54px; padding: 7px 8px; flex: 1 0 68px;
+    flex-direction: column; justify-content: center; gap: 4px; border-radius: 12px;
+    white-space: normal; text-align: center; font-size: 10px; line-height: 1.2;
+  }
+  .app-sidebar .side-nav-item svg { width: 19px; height: 19px; }
+  .app-sidebar .side-nav-item span { text-align: center; }
+  .app-sidebar > div > button:first-child { display: none; }
+  .app-sidebar > div > .border-t { display: none; }
+  .app-content { height: calc(100dvh - 64px); margin-right: 0; padding: 14px 12px calc(88px + env(safe-area-inset-bottom)); }
+  .app-topbar > div { padding-inline: 12px; }
+  .app-topbar .text-lg { font-size: 14px; }
+}
