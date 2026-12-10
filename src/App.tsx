@@ -386,6 +386,19 @@ export default function App() {
   }, [activeTab, currentUser?.id, currentUser?.schoolId, currentUser?.role]);
 
   useEffect(() => {
+    if (!currentUser?.schoolId) return;
+    let cancelled = false;
+    supabase.from('school_settings').select('principal_message').eq('school_id', currentUser.schoolId).maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data?.principal_message) {
+          setPrincipalWord(data.principal_message);
+          setTempPrincipalWord(data.principal_message);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [currentUser?.schoolId]);
+
+  useEffect(() => {
     if (activeTab !== 'home' || currentUser?.role !== 'admin' || !currentUser.schoolId) return;
     let cancelled = false;
     const loadAcademicAdminData = async () => {
@@ -1221,10 +1234,18 @@ export default function App() {
             </div>
             <div className="flex justify-end pt-2">
               <button 
-                onClick={() => {
+                onClick={async () => {
+                  if (!currentUser?.schoolId) return;
+                  const { error } = await supabase.from('school_settings').upsert({
+                    school_id: currentUser.schoolId, principal_message: tempPrincipalWord,
+                    updated_by: currentUser.id
+                  }, { onConflict: 'school_id' });
+                  if (error) {
+                    alert('تعذر حفظ كلمة المدير: ' + error.message);
+                    return;
+                  }
                   setPrincipalWord(tempPrincipalWord);
                   setShowPrincipalWordModal(false);
-                  alert('تم نشر كلمة المدير بنجاح.');
                 }} 
                 className="px-5 py-2.5 bg-amber-600 text-white rounded-2xl text-xs font-bold shadow"
               >
