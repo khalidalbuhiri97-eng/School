@@ -189,3 +189,18 @@ begin
 end;$$;
 drop trigger if exists protect_profile_authority_fields on public.profiles;
 create trigger protect_profile_authority_fields before update on public.profiles for each row execute function public.protect_profile_authority_fields();
+
+revoke all on function public.list_school_contacts() from public,anon;
+grant execute on function public.list_school_contacts() to authenticated;
+revoke all on function public.search_school_directory(text) from public,anon;
+grant execute on function public.search_school_directory(text) to authenticated;
+revoke all on function public.set_school_directory_visibility(boolean,text,text,text) from public,anon;
+grant execute on function public.set_school_directory_visibility(boolean,text,text,text) to authenticated;
+revoke all on function public.update_school_profile(text,text,text,text,text) from public,anon;
+grant execute on function public.update_school_profile(text,text,text,text,text) to authenticated;
+revoke all on function public.update_own_profile(text,text,text,text,text) from public,anon;
+grant execute on function public.update_own_profile(text,text,text,text,text) to authenticated;
+revoke all on function public.notify_conversation_message() from public,anon,authenticated;
+revoke all on function public.notify_published_lesson() from public,anon,authenticated;
+revoke all on function public.notify_school_contact_request() from public,anon,authenticated;
+revoke all on function public.protect_profile_authority_fields() from public,anon,authenticated;
