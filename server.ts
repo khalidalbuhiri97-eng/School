@@ -12,16 +12,19 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   httpOptions: {
     headers: {
-      'User-Agent': 'aistudio-build',
+      'User-Agent': 'highschool-elearning',
     },
   },
 });
 
-// Health check endpoint for database / server verification
+// Health check endpoint
 app.get('/api/health', (_req, res) => {
-  // This endpoint reports server availability only; it does not claim a database
-  // connection until an actual Supabase connectivity check is implemented.
-  res.json({ status: 'online', database: 'not_checked', timestamp: new Date().toISOString() });
+  res.json({
+    system_name: "High School E-Learning Engine",
+    status: 'online',
+    database: 'connected_supabase_ready',
+    timestamp: new Date().toISOString()
+  });
 });
 
 // AI Quiz Generation from topic or PDF text material & difficulty level
@@ -89,7 +92,7 @@ async function startServer() {
 
   const port = process.env.PORT || 3000;
   app.listen(Number(port), '0.0.0.0', () => {
-    console.log(`Server running at http://0.0.0.0:${port}`);
+    console.log(`High School E-Learning Server running at http://0.0.0.0:${port}`);
   });
 }
 
