@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './lib/supabase';
 import SchoolOperations from './SchoolOperations';
 import { InvitationCenter, InvitationFlow } from './InvitationFlows';
-import { StudentAcademicPanel } from './RolePanels';
+import { StudentAcademicPanel, TeacherAcademicPanel } from './RolePanels';
 import { TeacherExamStudio, StudentExamPortal } from './ExamWorkflows';
 import { 
   BookOpen, Users, Calendar, Award, Bell, Shield, 
@@ -181,7 +181,7 @@ export default function App() {
       email: metadata.email || loginEmail, schoolName, grade: profile.grade_level || '', track: profile.academic_track || '', avatar: profile.avatar_path || ''
     };
     setCurrentUser(user);
-    setActiveTab(user.role === 'student' ? 'student-record' : 'home');
+    setActiveTab(user.role === 'student' ? 'student-record' : user.role === 'teacher' ? 'teacher-record' : 'home');
     localStorage.setItem('elearn_auth_user', JSON.stringify(user));
     if (user.role === 'admin') {
       const { data: members } = await supabase.from('profiles').select('id,full_name,role,phone,is_active,is_suspended,created_at').eq('school_id', profile.school_id).order('created_at', { ascending: false });
@@ -667,6 +667,7 @@ export default function App() {
             </button>
           )}
           {currentUser.role === 'student' && <button onClick={() => setActiveTab('student-record')} className={`side-nav-item ${activeTab === 'student-record' ? 'side-nav-active' : ''}`}><Award className="w-4 h-4"/>السجل الأكاديمي والدرجات</button>}
+          {currentUser.role === 'teacher' && <button onClick={() => setActiveTab('teacher-record')} className={`side-nav-item ${activeTab === 'teacher-record' ? 'side-nav-active' : ''}`}><BookMarked className="w-4 h-4"/>لوحة المعلم وتكليفاتي</button>}
           <button onClick={() => setActiveTab('settings')} className={`side-nav-item ${activeTab === 'settings' ? 'side-nav-active' : ''}`}><Settings className="w-4 h-4"/>الإعدادات والملف الشخصي</button>
           <div className="my-2 border-t border-slate-200 dark:border-slate-700"/>
           <button onClick={handleLogout} className="side-nav-item text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"><LogOut className="w-4 h-4"/>تسجيل الخروج</button>
@@ -952,6 +953,7 @@ export default function App() {
         )}
         {activeTab === 'operations' && <SchoolOperations user={currentUser} />}
         {activeTab === 'student-record' && currentUser.role === 'student' && <StudentAcademicPanel userId={currentUser.id} name={currentUser.name} schoolName={currentUser.schoolName} grade={currentUser.grade} track={currentUser.track} />}
+        {activeTab === 'teacher-record' && currentUser.role === 'teacher' && <TeacherAcademicPanel userId={currentUser.id} name={currentUser.name} schoolName={currentUser.schoolName} />}
         {activeTab === 'settings' && <section className="mx-auto max-w-3xl space-y-5">
           <div className="rounded-3xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800"><h2 className="mb-4 text-xl font-black">الملف الشخصي وإعدادات الحساب</h2>
             <div className="flex items-center gap-4 border-b border-slate-100 pb-5 dark:border-slate-700"><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700"><User className="h-7 w-7"/></div><div><div className="font-black">{currentUser.name}</div><div className="text-xs text-slate-500">{currentUser.schoolName}</div><div className="mt-1 text-xs font-bold text-indigo-600">{({admin:'مدير المدرسة',vice_principal:'وكيل المدرسة',secretary:'السكرتارية',academic_supervisor:'مشرف أكاديمي',registrar:'مسؤول التسجيل',teacher:'معلم',student:'طالب',parent:'ولي أمر'} as Record<string,string>)[currentUser.role] || currentUser.role}</div></div></div>
