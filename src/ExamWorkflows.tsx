@@ -44,7 +44,6 @@ export function TeacherExamStudio({ user }: { user: AppUser }) {
       supabase.from('quizzes').select('id,title,status,question_count,duration_minutes,created_at,subject_id,class_id,difficulty').eq('school_id',profile.school_id).eq('created_by',user.id).order('created_at',{ascending:false}),
       user.role==='teacher' ? supabase.from('teacher_assignments').select('class_id,subject_id').eq('school_id',profile.school_id).eq('teacher_id',user.id) : Promise.resolve({data:[],error:null})
     ]);
-    const allowedPairs=new Set((assignments.data||[]).map((x:any)=>x.class_id+':'+x.subject_id));
     setSubjects(user.role==='teacher'?(s.data||[]).filter((x:any)=>(assignments.data||[]).some((a:any)=>a.subject_id===x.id)):(s.data||[]));
     setClasses(user.role==='teacher'?(c.data||[]).filter((x:any)=>(assignments.data||[]).some((a:any)=>a.class_id===x.id)):(c.data||[]));
     setQuizzes(q.data || []);
