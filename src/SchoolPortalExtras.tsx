@@ -1,0 +1,132 @@
+import React,{useEffect,useMemo,useState} from 'react';
+import {supabase} from './lib/supabase';
+import {Bell,Building2,Check,CheckCheck,MessageCircle,Plus,RefreshCw,Search,Send,Shield,UploadCloud} from 'lucide-react';
+
+type User={id:string;role:string;schoolName:string};
+const field='w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900';
+const primary='rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50';
+
+export function SchoolMessenger({user}:{user:User}) {
+ const [contacts,setContacts]=useState<any[]>([]);
+ const [threads,setThreads]=useState<any[]>([]);
+ const [selected,setSelected]=useState<any>(null);
+ const [messages,setMessages]=useState<any[]>([]);
+ const [draft,setDraft]=useState('');
+ const [recipient,setRecipient]=useState('');
+ const [title,setTitle]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState('');
+ const load=async()=>{
+  const [people,members]=await Promise.all([
+   supabase.rpc('list_school_contacts'),
+   supabase.from('conversation_members').select('conversation_id').eq('user_id',user.id)
+  ]);
+  setContacts(people.data||[]);
+  const ids=(members.data||[]).map((x:any)=>x.conversation_id);
+  if(!ids.length){setThreads([]);return;}
+  const {data}=await supabase.from('conversations').select('id,title,conversation_type,created_at').in('id',ids).order('created_at',{ascending:false});
+  setThreads(data||[]);
+ };
+ useEffect(()=>{load();},[user.id]);
+ const loadMessages=async(id:string)=>{
+  const {data,error}=await supabase.from('messages').select('id,sender_id,body,created_at,edited_at,deleted_at').eq('conversation_id',id).order('created_at');
+  if(!error)setMessages(data||[]);
+ };
+ useEffect(()=>{
+  if(!selected?.id)return;
+  loadMessages(selected.id);
+  const ch=supabase.channel('school-chat-'+selected.id)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+selected.id},payload=>{
+    setMessages(prev=>prev.some(x=>x.id===payload.new.id)?prev:[...prev,payload.new]);
+   }).subscribe();
+  return()=>{supabase.removeChannel(ch)};
+ },[selected?.id]);
+ const createThread=async()=>{
+  if(!recipient)return;
+  setBusy(true);setNotice('');
+  const {data:profile}=await supabase.from('profiles').select('school_id').eq('id',user.id).single();
+  if(!profile?.school_id){setNotice('تعذر تحديد المدرسة.');setBusy(false);return;}
+  const {data:conv,error}=await supabase.from('conversations').insert({school_id:profile.school_id,title:title.trim()||contacts.find(x=>x.user_id===recipient)?.full_name||'محادثة مباشرة',conversation_type:'direct',created_by:user.id}).select('id,title,conversation_type,created_at').single();
+  if(error||!conv){setNotice(error?.message||'تعذر إنشاء المحادثة.');setBusy(false);return;}
+  const {error:memberError}=await supabase.from('conversation_members').insert([{conversation_id:conv.id,user_id:user.id},{conversation_id:conv.id,user_id:recipient}]);
+  if(memberError){setNotice(memberError.message);setBusy(false);return;}
+  setThreads(p=>[conv,...p]);setSelected(conv);setMessages([]);setRecipient('');setTitle('');setNotice('تم إنشاء المحادثة.');setBusy(false);
+ };
+ const send=async(e:React.FormEvent)=>{
+  e.preventDefault();if(!selected||!draft.trim())return;
+  setBusy(true);
+  const body=draft.trim();
+  const {error}=await supabase.from('messages').insert({conversation_id:selected.id,sender_id:user.id,body});
+  if(error)setNotice(error.message);else setDraft('');
+  setBusy(false);
+ };
+ return <section dir="rtl" className="space-y-4">
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black">المراسلات الفورية</h2><p className="mt-1 text-sm text-slate-500">محادثات خاصة بين حسابات المدرسة، مع تحديث فوري للرسائل.</p></div><button onClick={load} className="rounded-xl border p-2 text-slate-600"><RefreshCw className="h-4 w-4"/></button></div>
+  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}
+  <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+   <aside className="space-y-3 rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+    <h3 className="font-black">بدء محادثة</h3>
+    <select className={field} value={recipient} onChange={e=>setRecipient(e.target.value)}><option value="">اختر حساباً من المدرسة</option>{contacts.map(x=><option key={x.user_id} value={x.user_id}>{x.full_name} · {x.role}</option>)}</select>
+    <input className={field} value={title} onChange={e=>setTitle(e.target.value)} placeholder="عنوان المحادثة (اختياري)"/>
+    <button disabled={!recipient||busy} onClick={createThread} className={primary}><Plus className="ml-1 inline h-4 w-4"/>إنشاء محادثة</button>
+    <div className="border-t pt-3 dark:border-slate-700"><h3 className="mb-2 font-black">محادثاتي</h3>
+     <div className="max-h-[420px] space-y-2 overflow-y-auto">{threads.map(t=><button key={t.id} onClick={()=>setSelected(t)} className={`w-full rounded-xl p-3 text-right text-sm ${selected?.id===t.id?'bg-indigo-600 text-white':'bg-slate-50 hover:bg-indigo-50 dark:bg-slate-900'}`}><div className="flex items-center gap-2 font-bold"><MessageCircle className="h-4 w-4"/>{t.title||'محادثة'}</div><div className="mt-1 text-[10px] opacity-70">{new Date(t.created_at).toLocaleString('ar')}</div></button>)}{!threads.length&&<p className="text-xs text-slate-400">لا توجد محادثات بعد.</p>}</div>
+    </div>
+   </aside>
+   <div className="flex min-h-[500px] flex-col rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+    {selected?<><div className="border-b pb-3 font-black dark:border-slate-700">{selected.title||'المحادثة'}</div>
+     <div className="flex-1 space-y-3 overflow-y-auto py-4">{messages.map(m=><div key={m.id} className={`max-w-[85%] rounded-2xl p-3 text-sm ${m.sender_id===user.id?'mr-auto bg-indigo-600 text-white':'ml-auto bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100'}`}><p>{m.deleted_at?'تم حذف هذه الرسالة':m.body}</p><div className="mt-1 text-[10px] opacity-70">{new Date(m.created_at).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'})}</div></div>)}{!messages.length&&<p className="text-center text-sm text-slate-400">ابدأ بإرسال أول رسالة.</p>}</div>
+     <form onSubmit={send} className="flex gap-2 border-t pt-3 dark:border-slate-700"><input className={field} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اكتب رسالتك..." maxLength={5000}/><button disabled={busy||!draft.trim()} className={primary}><Send className="h-4 w-4"/></button></form>
+    </>:<div className="flex flex-1 flex-col items-center justify-center text-center text-slate-400"><MessageCircle className="mb-3 h-12 w-12 opacity-40"/><p className="font-bold">اختر محادثة أو أنشئ محادثة جديدة</p></div>}
+   </div>
+  </div>
+ </section>;
+}
+
+export function NotificationCenter({user}:{user:User}) {
+ const [items,setItems]=useState<any[]>([]);
+ const [loading,setLoading]=useState(true);
+ const load=async()=>{const {data,error}=await supabase.from('notifications').select('id,title,body,notification_type,related_table,related_id,read_at,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);if(!error)setItems(data||[]);setLoading(false)};
+ useEffect(()=>{load();const ch=supabase.channel('notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'user_id=eq.'+user.id},p=>setItems(prev=>[p.new,...prev]));ch.subscribe();return()=>{supabase.removeChannel(ch)}},[user.id]);
+ const unread=items.filter(x=>!x.read_at).length;
+ const mark=async(id:string)=>{const now=new Date().toISOString();await supabase.from('notifications').update({read_at:now}).eq('id',id).eq('user_id',user.id);setItems(p=>p.map(x=>x.id===id?{...x,read_at:now}:x))};
+ const markAll=async()=>{const now=new Date().toISOString();await supabase.from('notifications').update({read_at:now}).eq('user_id',user.id).is('read_at',null);setItems(p=>p.map(x=>({...x,read_at:x.read_at||now})))};
+ return <section dir="rtl" className="space-y-4"><div className="flex items-center justify-between gap-3"><div><h2 className="text-2xl font-black">مركز الإشعارات</h2><p className="mt-1 text-sm text-slate-500">إشعارات المحاضرات والرسائل والتحديثات الأكاديمية.</p></div><button onClick={markAll} disabled={!unread} className="rounded-xl border px-3 py-2 text-xs font-bold disabled:opacity-40"><CheckCheck className="ml-1 inline h-4 w-4"/>قراءة الكل ({unread})</button></div>
+  {loading?<p className="text-sm text-slate-400">جارٍ التحميل...</p>:items.length?items.map(x=><div key={x.id} className={`flex gap-3 rounded-2xl border p-4 ${x.read_at?'bg-white dark:bg-slate-800':'border-indigo-200 bg-indigo-50/70 dark:border-indigo-900 dark:bg-indigo-950/30'}`}><div className="rounded-xl bg-white p-2 text-indigo-600 dark:bg-slate-900"><Bell className="h-5 w-5"/></div><div className="min-w-0 flex-1"><div className="font-bold">{x.title}</div><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{x.body}</p><div className="mt-2 text-[10px] text-slate-400">{new Date(x.created_at).toLocaleString('ar')}</div></div>{!x.read_at&&<button onClick={()=>mark(x.id)} className="self-start rounded-lg p-2 text-indigo-600" title="تعليم كمقروء"><Check className="h-4 w-4"/></button>}</div>):<p className="rounded-2xl border bg-white p-8 text-center text-sm text-slate-400 dark:bg-slate-800">لا توجد إشعارات حتى الآن.</p>}
+ </section>;
+}
+
+export function SchoolDirectory({user}:{user:User}) {
+ const [query,setQuery]=useState('');
+ const [schools,setSchools]=useState<any[]>([]);
+ const [selected,setSelected]=useState<any>(null);
+ const [subject,setSubject]=useState('');
+ const [message,setMessage]=useState('');
+ const [notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false);
+ const load=async()=>{const {data,error}=await supabase.rpc('search_school_directory',{p_query:query||null});if(error)setNotice(error.message);else setSchools(data||[])};
+ useEffect(()=>{load()},[]);
+ const send=async(e:React.FormEvent)=>{e.preventDefault();if(!selected)return;setBusy(true);const {data:profile}=await supabase.from('profiles').select('school_id').eq('id',user.id).single();const {error}=await supabase.from('school_contact_requests').insert({from_school_id:profile?.school_id,to_school_id:selected.school_id,sender_id:user.id,subject,message});setNotice(error?error.message:'تم إرسال طلب التواصل إلى إدارة المدرسة.');if(!error){setSubject('');setMessage('');setSelected(null)}setBusy(false)};
+ return <section dir="rtl" className="space-y-4"><div><h2 className="text-2xl font-black">دليل المدارس والتواصل</h2><p className="mt-1 text-sm text-slate-500">اعثر على المدارس التي اختارت الظهور في الدليل، واطلع على إحصاءات عامة وتواصل مع مديرها.</p></div>
+  <form onSubmit={e=>{e.preventDefault();load()}} className="flex gap-2"><input className={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث باسم المدرسة أو المدينة"/><button className={primary}><Search className="h-4 w-4"/></button></form>
+  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}
+  <div className="grid gap-3 md:grid-cols-2">{schools.map(s=><article key={s.school_id} className="rounded-2xl border bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800"><div className="flex items-center gap-3"><div className="rounded-xl bg-indigo-50 p-3 text-indigo-700"><Building2 className="h-6 w-6"/></div><div><h3 className="font-black">{s.school_name}</h3><p className="text-xs text-slate-500">{s.city||s.address||'الموقع غير محدد'}</p></div></div><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{s.description||'لم تضف المدرسة نبذة تعريفية.'}</p><div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div className="text-xs text-slate-500">الفصول النشطة</div><div className="text-xl font-black">{s.class_count}</div></div><div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div className="text-xs text-slate-500">الطلاب النشطون</div><div className="text-xl font-black">{s.student_count}</div></div></div>{s.website&&<a href={s.website} target="_blank" rel="noreferrer" className="mt-3 block text-xs text-indigo-600 underline">موقع المدرسة</a>}<button onClick={()=>setSelected(s)} className="mt-4 w-full rounded-xl border border-indigo-200 px-3 py-2 text-sm font-bold text-indigo-700">التواصل مع مدير المدرسة</button></article>)}</div>
+  {!schools.length&&<p className="rounded-xl border bg-white p-6 text-center text-sm text-slate-400 dark:bg-slate-800">لا توجد مدارس معلنة في الدليل أو لا توجد نتائج مطابقة.</p>}
+  {selected&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><form onSubmit={send} className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-800"><div className="flex items-center justify-between"><h3 className="font-black">مراسلة مدير {selected.school_name}</h3><button type="button" onClick={()=>setSelected(null)}>✕</button></div><input className={field} required minLength={3} maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="موضوع الرسالة"/><textarea className={field} required minLength={5} maxLength={5000} rows={5} value={message} onChange={e=>setMessage(e.target.value)} placeholder="اكتب رسالتك الرسمية..."/><button disabled={busy} className={primary}>{busy?'جارٍ الإرسال...':'إرسال إلى المدير'}</button></form></div>}
+ </section>;
+}
+
+export function SchoolBrandingSettings({user}:{user:User}) {
+ const [values,setValues]=useState({name:user.schoolName,address:'',phone:'',email:'',logo:''});
+ const [directory,setDirectory]=useState({listed:false,description:'',city:'',website:''});
+ const [notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false);
+ useEffect(()=>{(async()=>{const p=await supabase.from('profiles').select('school_id').eq('id',user.id).single();if(!p.data?.school_id)return;const s=await supabase.from('schools').select('name,address,phone,email,logo_path,city,website,public_description,is_listed').eq('id',p.data.school_id).single();if(s.data){setValues({name:s.data.name||'',address:s.data.address||'',phone:s.data.phone||'',email:s.data.email||'',logo:s.data.logo_path||''});setDirectory({listed:!!s.data.is_listed,description:s.data.public_description||'',city:s.data.city||'',website:s.data.website||''})}})()},[user.id]);
+ const save=async()=>{setBusy(true);const {error}=await supabase.rpc('update_school_profile',{p_name:values.name,p_address:values.address,p_phone:values.phone,p_email:values.email,p_logo_path:values.logo});if(error){setNotice(error.message);setBusy(false);return}const {error:dirError}=await supabase.rpc('set_school_directory_visibility',{p_is_listed:directory.listed,p_description:directory.description,p_city:directory.city,p_website:directory.website});setNotice(dirError?dirError.message:'تم حفظ بيانات المدرسة وإعدادات ظهورها.');setBusy(false)};
+ return <section dir="rtl" className="space-y-4 rounded-2xl border bg-white p-5 dark:border-slate-700 dark:bg-slate-800"><div><h3 className="text-xl font-black">هوية المدرسة وإعدادات الدليل</h3><p className="mt-1 text-sm text-slate-500">هذه الإعدادات متاحة لمدير المدرسة فقط.</p></div>
+  <div className="grid gap-3 sm:grid-cols-2">{[['name','اسم المدرسة'],['address','العنوان'],['phone','الهاتف'],['email','البريد الرسمي'],['logo','رابط شعار المدرسة']].map(([key,label])=><label key={key} className="text-xs font-bold">{label}<input className={field+' mt-1'} value={(values as any)[key]} onChange={e=>setValues(v=>({...v,[key]:e.target.value}))}/></label>)}</div>
+  {values.logo&&<img src={values.logo} alt="شعار المدرسة" className="h-20 w-20 rounded-xl border object-contain p-2"/>}
+  <div className="border-t pt-4 dark:border-slate-700"><label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={directory.listed} onChange={e=>setDirectory(v=>({...v,listed:e.target.checked}))}/>إظهار المدرسة في دليل المدارس العام للمستخدمين المسجلين</label><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className={field} placeholder="المدينة" value={directory.city} onChange={e=>setDirectory(v=>({...v,city:e.target.value}))}/><input className={field} placeholder="الموقع الإلكتروني" value={directory.website} onChange={e=>setDirectory(v=>({...v,website:e.target.value}))}/><textarea className={field+' sm:col-span-2'} rows={3} placeholder="نبذة عامة عن المدرسة" value={directory.description} onChange={e=>setDirectory(v=>({...v,description:e.target.value}))}/></div></div>
+  {notice&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{notice}</p>}<button disabled={busy||user.role!=='admin'} onClick={save} className={primary}>{busy?'جارٍ الحفظ...':'حفظ إعدادات المدرسة'}</button>
+ </section>;
+}
