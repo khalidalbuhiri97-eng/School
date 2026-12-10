@@ -18,8 +18,10 @@ const ai = new GoogleGenAI({
 });
 
 // Health check endpoint for database / server verification
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'online', database: process.env.SQL_HOST ? 'connected' : 'in-memory-ready', timestamp: new Date().toISOString() });
+app.get('/api/health', (_req, res) => {
+  // This endpoint reports server availability only; it does not claim a database
+  // connection until an actual Supabase connectivity check is implemented.
+  res.json({ status: 'online', database: 'not_checked', timestamp: new Date().toISOString() });
 });
 
 // AI Quiz Generation from topic or PDF text material & difficulty level
