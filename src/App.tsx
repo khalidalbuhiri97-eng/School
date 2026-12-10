@@ -273,6 +273,24 @@ export default function App() {
     } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر إنشاء الحساب'); }
   };
 
+  const toggleSchoolStaff = async (member: any) => {
+    if (member.id === currentUser?.id || member.role === 'admin') return;
+    const suspend = member.is_active && !member.is_suspended;
+    const reason = suspend ? (window.prompt('سبب تعليق الحساب (اختياري):') || 'قرار إداري') : '';
+    try {
+      const { data, error } = await supabase.functions.invoke('school-user-admin', {
+        body: { action: 'set_status', userId: member.id, suspended: suspend, reason }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setAuthNotice(suspend ? 'تم تعليق الحساب بنجاح.' : 'تمت إعادة تفعيل الحساب.');
+      const { data: members } = await supabase.from('profiles').select('id,full_name,role,phone,is_active,is_suspended,created_at').eq('school_id', (await supabase.from('profiles').select('school_id').eq('id', currentUser?.id).single()).data?.school_id);
+      setStaffMembers(members || []);
+    } catch (error) {
+      setAuthNotice(error instanceof Error ? error.message : 'تعذر تحديث حالة الحساب');
+    }
+  };
+
   const createSchoolStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     setStaffBusy(true);
@@ -1004,7 +1022,10 @@ export default function App() {
                 <div className="space-y-2">
                   {staffMembers.map(member => <div key={member.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-900 p-3">
                     <div><div className="font-bold text-sm">{member.full_name}</div><div className="text-xs text-slate-500">{({admin:'مدير المدرسة',vice_principal:'وكيل المدرسة',secretary:'سكرتارية',academic_supervisor:'مشرف أكاديمي',registrar:'مسؤول شؤون الطلاب',teacher:'معلم',student:'طالب',parent:'ولي أمر'} as Record<string,string>)[member.role] || member.role}</div></div>
-                    <span className={member.is_active && !member.is_suspended ? 'text-xs rounded-full px-2 py-1 bg-emerald-50 text-emerald-700' : 'text-xs rounded-full px-2 py-1 bg-rose-50 text-rose-700'}>{member.is_active && !member.is_suspended ? 'نشط' : 'موقوف'}</span>
+                    <div className="flex items-center gap-2">
+                      <span className={member.is_active && !member.is_suspended ? 'text-xs rounded-full px-2 py-1 bg-emerald-50 text-emerald-700' : 'text-xs rounded-full px-2 py-1 bg-rose-50 text-rose-700'}>{member.is_active && !member.is_suspended ? 'نشط' : 'موقوف'}</span>
+                      {member.role !== 'admin' && member.id !== currentUser?.id && <button type="button" onClick={() => toggleSchoolStaff(member)} className="text-xs font-bold text-blue-700 hover:underline">{member.is_active && !member.is_suspended ? 'تعليق' : 'تفعيل'}</button>}
+                    </div>
                   </div>)}
                   {staffMembers.length===0 && <p className="text-xs text-slate-400 text-center py-4">لا توجد حسابات أخرى في المدرسة حتى الآن.</p>}
                 </div>
