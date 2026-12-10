@@ -103,6 +103,9 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginOtp, setLoginOtp] = useState('');
+  const [loginOtpSent, setLoginOtpSent] = useState(false);
+  const PASSWORDLESS_ADMIN_EMAIL = 'khalidalbuhiri@gmail.com';
   const [loginRole, setLoginRole] = useState<UserRole>('student');
   const [registerName, setRegisterName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
@@ -278,12 +281,45 @@ export default function App() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthNotice('');
+    const normalizedEmail = loginEmail.trim().toLowerCase();
+    if (normalizedEmail === PASSWORDLESS_ADMIN_EMAIL) {
+      try {
+        const { error } = await supabase.auth.signInWithOtp({
+          email: normalizedEmail,
+          options: { shouldCreateUser: false }
+        });
+        if (error) throw error;
+        setLoginOtpSent(true);
+        setAuthNotice('أرسلنا رمز تحقق إلى بريدك الإلكتروني. أدخل الرمز لإكمال الدخول.');
+      } catch (error) {
+        setAuthNotice(error instanceof Error ? error.message : 'تعذر إرسال رمز التحقق.');
+      }
+      return;
+    }
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword });
+      const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password: loginPassword });
       if (error || !data.user) { setAuthNotice(error?.message || 'تعذر تسجيل الدخول.'); return; }
       try { await loadAuthenticatedProfile(data.user.id, data.user.user_metadata); }
       catch (profileError) { await supabase.auth.signOut(); setAuthNotice(profileError instanceof Error ? profileError.message : 'تعذر تحميل ملف الحساب.'); }
     } catch (error) { setAuthNotice(error instanceof Error ? error.message : 'تعذر الاتصال بخدمة تسجيل الدخول.'); }
+  };
+
+  const verifyPasswordlessAdminOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthNotice('');
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: PASSWORDLESS_ADMIN_EMAIL,
+        token: loginOtp.trim(),
+        type: 'email'
+      });
+      if (error || !data.user) throw error || new Error('رمز التحقق غير صحيح.');
+      await loadAuthenticatedProfile(data.user.id, data.user.user_metadata);
+      setLoginOtp('');
+      setLoginOtpSent(false);
+    } catch (error) {
+      setAuthNotice(error instanceof Error ? error.message : 'تعذر التحقق من الرمز.');
+    }
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -513,6 +549,15 @@ export default function App() {
 
           {authNotice && <div className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{authNotice}</div>}
           {authMode === 'login' ? (
+            {loginOtpSent ? (
+              <form id="login-form" onSubmit={verifyPasswordlessAdminOtp} className="space-y-4">
+                <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">تم إرسال رمز تحقق إلى {PASSWORDLESS_ADMIN_EMAIL}. لا تشارك الرمز مع أي شخص.</div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">رمز التحقق المرسل إلى البريد</label>
+                <input type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} value={loginOtp} onChange={(e) => setLoginOtp(e.target.value)} placeholder="أدخل رمز البريد" className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-center tracking-[0.3em] text-lg" />
+                <button type="submit" className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl">تحقق وادخل إلى المنصة</button>
+                <button type="button" onClick={() => { setLoginOtpSent(false); setLoginOtp(''); setAuthNotice(''); }} className="w-full py-2 text-sm text-slate-500">العودة</button>
+              </form>
+            ) : (
             <form id="login-form" onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">البريد الإلكتروني أو اسم المستخدم</label>
@@ -528,7 +573,7 @@ export default function App() {
                   />
                 </div>
               </div>
-              <div>
+              {loginEmail.trim().toLowerCase() !== PASSWORDLESS_ADMIN_EMAIL && <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">كلمة المرور</label>
                 <div className="relative">
                   <Lock className="absolute right-3 top-3 w-5 h-5 text-slate-400" />
@@ -541,14 +586,15 @@ export default function App() {
                     className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
-              </div>
+              </div>}
               <button
                 type="submit"
                 className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:opacity-95 transition-all text-sm"
               >
-                الدخول إلى المنصة التعليمية
+                {loginEmail.trim().toLowerCase() === PASSWORDLESS_ADMIN_EMAIL ? 'إرسال رمز الدخول إلى البريد' : 'الدخول إلى المنصة التعليمية'}
               </button>
             </form>
+            )}
           ) : (
             <form onSubmit={handleRegister} className="space-y-4">
               <button type="button" onClick={() => setAuthMode('login')} className="mb-2 text-xs font-bold text-indigo-600 underline">العودة إلى تسجيل الدخول</button>
